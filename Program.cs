@@ -50,6 +50,7 @@ builder.Services.AddControllersWithViews(options =>
 });
 
 builder.Services.AddScoped<UserSettingsService>();
+builder.Services.AddScoped<ProfileService>();
 
 // Slows down automated login/registration attacks (per IP address)
 builder.Services.AddRateLimiter(options =>

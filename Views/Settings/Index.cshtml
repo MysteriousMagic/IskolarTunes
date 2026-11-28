@@ -9,7 +9,7 @@
 }
 @Html.AntiForgeryToken()
 
-<div class="st-shell" data-save-url="@Url.Action("Save", "Settings")">
+<div class="st-shell" data-save-url="@Url.Action("Save", "Settings")" data-profile-url="@Url.Action("SaveProfile", "Settings")">
     <nav class="st-nav" aria-label="Settings sections">
         @for (var i = 0; i < sections.Length; i++)
         {
@@ -27,6 +27,10 @@
             var items = SettingsCatalog.All.Where(d => d.Section == i).ToList();
             <section class="st-section@(i == 0 ? " active" : "")" id="@slug" aria-labelledby="h-@slug">
                 <h2 class="st-h2" id="h-@slug">@sections[i]</h2>
+                @if (i == 0 && Model.Profile != null)
+                {
+                    <partial name="_AccountSection" model="Model.Profile" />
+                }
 
                 @foreach (var d in items)
                 {

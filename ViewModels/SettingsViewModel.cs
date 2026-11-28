@@ -3,4 +3,5 @@
 public class SettingsViewModel
 {
     public Dictionary<string, string> Values { get; set; } = new();
+    public ProfileEditViewModel? Profile { get; set; }
 }

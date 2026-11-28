@@ -19,7 +19,7 @@
                 @if (Model.IsMe)
                 {
                     <a class="it-pill" asp-controller="Tracks" asp-action="Create">Upload a track</a>
-                    <a class="it-pill it-pill-ghost" asp-area="Identity" asp-page="/Account/Manage/Profile">Edit profile</a>
+                    <a class="it-pill it-pill-ghost" asp-area="" asp-controller="Settings" asp-action="Index" asp-fragment="account">Edit profile</a>
                 }
                 else
                 {

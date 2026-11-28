@@ -173,4 +173,145 @@
         });
         empty.hidden = q.length === 0 || any;
     });
+
+    // ---- Profile ----
+    var profileUrl = shell.getAttribute('data-profile-url');
+    var linksBox = document.getElementById('stLinks');
+    var linkTpl = document.getElementById('stLinkTpl');
+    var addBtn = document.getElementById('stAddLink');
+    var saveBtn = document.getElementById('stProfileSave');
+    var MAX_LINKS = 10;
+    var submittedRows = [];
+
+    if (saveBtn && linksBox && linkTpl && addBtn) {
+        var lowerFirst = function (s) { return s.charAt(0).toLowerCase() + s.slice(1); };
+        var val = function (el) { var v = el.value.trim(); return v === '' ? null : v; };
+
+        var refreshLink = function (row) {
+            var sel = row.querySelector('.st-plat');
+            var opt = sel.options[sel.selectedIndex];
+            row.querySelector('.st-value').placeholder = opt ? opt.getAttribute('data-ph') : '';
+            row.querySelector('.st-label').hidden = sel.value !== 'Other';
+        };
+
+        var updateAdd = function () {
+            addBtn.disabled = linksBox.children.length >= MAX_LINKS;
+        };
+
+        Array.prototype.forEach.call(linksBox.children, refreshLink);
+        updateAdd();
+
+        addBtn.addEventListener('click', function () {
+            if (linksBox.children.length >= MAX_LINKS) return;
+            linksBox.appendChild(linkTpl.content.cloneNode(true));
+            refreshLink(linksBox.lastElementChild);
+            updateAdd();
+            linksBox.lastElementChild.querySelector('.st-value').focus();
+        });
+
+        shell.addEventListener('click', function (e) {
+            var vbtn = e.target.closest('.st-vbtn');
+            if (vbtn) {
+                vbtn.parentElement.querySelectorAll('.st-vbtn').forEach(function (b) {
+                    b.classList.toggle('on', b === vbtn);
+                });
+                return;
+            }
+            var x = e.target.closest('.st-x');
+            if (x) {
+                x.closest('.st-link').remove();
+                updateAdd();
+            }
+        });
+
+        shell.addEventListener('change', function (e) {
+            if (e.target.classList && e.target.classList.contains('st-plat')) {
+                refreshLink(e.target.closest('.st-link'));
+            }
+        });
+
+        var collect = function () {
+            var data = {};
+            shell.querySelectorAll('[data-pf]').forEach(function (el) {
+                data[lowerFirst(el.getAttribute('data-pf'))] = val(el);
+            });
+
+            data.publicFields = [];
+            shell.querySelectorAll('.st-vis[data-field]').forEach(function (g) {
+                var on = g.querySelector('.st-vbtn.on');
+                if (on && on.getAttribute('data-vis') === 'public') data.publicFields.push(g.getAttribute('data-field'));
+            });
+
+            data.links = [];
+            submittedRows = [];
+            linksBox.querySelectorAll('.st-link').forEach(function (row) {
+                var value = row.querySelector('.st-value').value.trim();
+                if (!value) return; // blank rows are ignored
+                var on = row.querySelector('.st-vbtn.on');
+                submittedRows.push(row);
+                data.links.push({
+                    platform: row.querySelector('.st-plat').value,
+                    label: val(row.querySelector('.st-label')),
+                    value: value,
+                    isPublic: !!on && on.getAttribute('data-vis') === 'public'
+                });
+            });
+            return data;
+        };
+
+        var clearErrors = function () {
+            shell.querySelectorAll('.st-err').forEach(function (e) { e.textContent = ''; });
+        };
+
+        var showErrors = function (list) {
+            var general = false;
+            var first = null;
+            list.forEach(function (er) {
+                var target = null;
+                var m = /^Links\[(\d+)\]\./.exec(er.field);
+                if (m && submittedRows[Number(m[1])]) {
+                    target = submittedRows[Number(m[1])].querySelector('.st-err');
+                } else {
+                    target = shell.querySelector('.st-err[data-err="' + er.field + '"]');
+                }
+                if (target) {
+                    target.textContent = er.message;
+                    if (!first) first = target;
+                } else {
+                    general = true;
+                }
+            });
+            toast(general ? 'Please check your entries.' : 'Fix the highlighted fields.', true);
+            if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        };
+
+        saveBtn.addEventListener('click', function () {
+            clearErrors();
+            var payload = collect();
+            saveBtn.disabled = true;
+
+            fetch(profileUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': tokenInput ? tokenInput.value : ''
+                },
+                body: JSON.stringify(payload)
+            })
+                .then(function (r) {
+                    return r.json().catch(function () { return {}; }).then(function (body) {
+                        return { ok: r.ok, body: body };
+                    });
+                })
+                .then(function (res) {
+                    if (res.ok) toast('Profile saved');
+                    else if (res.body && res.body.errors) showErrors(res.body.errors);
+                    else toast('Could not save. Please try again.', true);
+                })
+                .catch(function () { toast('Could not save. Please try again.', true); })
+                .then(function () { saveBtn.disabled = false; });
+        });
+    }
 })();
+

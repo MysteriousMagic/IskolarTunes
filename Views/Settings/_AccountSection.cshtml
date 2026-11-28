@@ -1,0 +1,151 @@
+﻿@using IskolarTunes.Models
+@using IskolarTunes.Services
+@using IskolarTunes.ViewModels
+@model ProfileEditViewModel
+@{
+    bool IsPublic(ProfileField f) => Model.PublicFields.HasFlag(f);
+
+    void Vis(string field, bool pub)
+    {
+        <div class="st-vis" data-field="@field" role="group" aria-label="Who can see this">
+            <button type="button" class="st-vbtn@(pub ? "" : " on")" data-vis="private">Private</button>
+            <button type="button" class="st-vbtn@(pub ? " on" : "")" data-vis="public">Public</button>
+        </div>
+    }
+
+    void InfoRow(string title, string desc, string value)
+    {
+        <div class="st-row" data-search="@((title + " " + desc).ToLowerInvariant())">
+            <div class="st-row-text">
+                <div class="st-row-title">@title <span class="st-badge">Always private</span></div>
+                <div class="st-row-desc">@desc</div>
+            </div>
+            <div class="st-ctl"><span class="st-info">@value</span></div>
+        </div>
+    }
+
+    async Task TextRow(string field, string title, string desc, string type, string? value, int max, ProfileField flag, string? auto = null)
+    {
+        <div class="st-row st-field" data-search="@((title + " " + desc).ToLowerInvariant())">
+            <div class="st-row-text">
+                <div class="st-row-title">@title</div>
+                <div class="st-row-desc">@desc</div>
+                <div class="st-err" data-err="@field"></div>
+            </div>
+            <div class="st-ctl st-ctl-wide">
+                <input class="st-in" type="@type" data-pf="@field" value="@value" maxlength="@max"
+                       aria-label="@title" autocomplete="@(auto ?? "off")" />
+                @if (flag != ProfileField.None)
+                {
+                    Vis(field, IsPublic(flag));
+                }
+            </div>
+        </div>
+    }
+
+    async Task LinkRow(UserSocialLink? l)
+    {
+        var current = l?.Platform ?? SocialPlatform.Instagram;
+        var pub = l?.IsPublic ?? false;
+        <div class="st-link">
+            <select class="st-in st-plat" aria-label="Platform">
+                @foreach (var x in Enum.GetValues<SocialPlatform>().Where(x => x != SocialPlatform.Website))
+                {
+                    <option value="@x" data-ph="@SocialLinkRules.Placeholder(x)" selected="@(x == current)">@SocialLinkRules.DisplayName(x)</option>
+                }
+            </select>
+            <input class="st-in st-label" type="text" maxlength="30" placeholder="Label (for example Portfolio)"
+                   aria-label="Custom label" value="@l?.Label" />
+            <input class="st-in st-value" type="text" maxlength="300" aria-label="Link or username" value="@l?.Value" />
+            <div class="st-vis" role="group" aria-label="Who can see this link">
+                <button type="button" class="st-vbtn@(pub ? "" : " on")" data-vis="private">Private</button>
+                <button type="button" class="st-vbtn@(pub ? " on" : "")" data-vis="public">Public</button>
+            </div>
+            <button type="button" class="st-x" aria-label="Remove link">&times;</button>
+            <div class="st-err"></div>
+        </div>
+    }
+}
+
+@if (!string.Equals(Model.Username, Model.Email, StringComparison.OrdinalIgnoreCase))
+{
+    InfoRow("Username", "Used to sign in. Never shown to other people.", Model.Username);
+}
+@{
+    InfoRow("Email", "Never shown to other people.", Model.Email);
+}
+
+@{
+    await TextRow("PhoneNumber", "Phone number", "Always private. Never shown to other people.", "tel", Model.PhoneNumber, 30, ProfileField.None, "tel");
+}
+
+<h3 class="st-h3">Profile</h3>
+
+@{
+    await TextRow("FullName", "Full name", "Shown with every track you upload, so it is always public.", "text", Model.FullName, 100, ProfileField.None, "name");
+}
+
+<div class="st-row st-field" data-search="college school">
+    <div class="st-row-text">
+        <div class="st-row-title">College</div>
+        <div class="st-row-desc">Used for Browse by college.</div>
+        <div class="st-err" data-err="College"></div>
+    </div>
+    <div class="st-ctl st-ctl-wide">
+        <select class="st-in" data-pf="College" aria-label="College">
+            <option value="">Not set</option>
+            @foreach (var c in Colleges.Choices)
+            {
+                <option value="@c" selected="@(c == Model.College)">@c</option>
+            }
+        </select>
+        @{
+            Vis("College", IsPublic(ProfileField.College));
+        }
+    </div>
+</div>
+
+@{
+    await TextRow("Program", "Program", "Your course, for example BS Computer Science.", "text", Model.Program, 80, ProfileField.Program);
+    await TextRow("Birthdate", "Birthdate", "Private unless you choose Public.", "date", Model.Birthdate?.ToString("yyyy-MM-dd"), 10, ProfileField.Birthdate, "bday");
+    await TextRow("Pronouns", "Pronouns", "For example she/her, he/him or they/them.", "text", Model.Pronouns, 30, ProfileField.Pronouns);
+    await TextRow("Location", "Location", "City or area.", "text", Model.Location, 80, ProfileField.Location, "address-level2");
+    await TextRow("Website", "Website", "An https:// link.", "text", Model.Website, 200, ProfileField.Website, "url");
+}
+
+<div class="st-row st-field" data-search="bio about me">
+    <div class="st-row-text">
+        <div class="st-row-title">Bio</div>
+        <div class="st-row-desc">A short intro, up to 300 characters.</div>
+        <div class="st-err" data-err="Bio"></div>
+    </div>
+    <div class="st-ctl st-ctl-wide">
+        <textarea class="st-in st-area" data-pf="Bio" maxlength="300" rows="3" aria-label="Bio">@Model.Bio</textarea>
+        @{
+            Vis("Bio", IsPublic(ProfileField.Bio));
+        }
+    </div>
+</div>
+
+<h3 class="st-h3">Social links</h3>
+
+<div class="st-row st-col" data-search="social links instagram facebook tiktok youtube discord telegram twitch reddit spotify soundcloud bandcamp apple music github linkedin threads bluesky snapchat pinterest">
+    <div class="st-row-desc">Up to 10 links. Each link is private until you set it to Public.</div>
+    <div class="st-err" data-err="Links"></div>
+    <div class="st-links" id="stLinks">
+        @foreach (var l in Model.Links)
+        {
+            await LinkRow(l);
+        }
+    </div>
+    <div><button type="button" id="stAddLink" class="it-pill it-pill-ghost">Add link</button></div>
+    <template id="stLinkTpl">
+        @{
+            await LinkRow(null);
+        }
+    </template>
+</div>
+
+<div class="st-actions">
+    <button type="button" id="stProfileSave" class="it-pill">Save profile</button>
+</div>
