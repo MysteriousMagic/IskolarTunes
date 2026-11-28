@@ -1,0 +1,49 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - IskolarTunes</title>
+    <link rel="icon" href="~/favicon.ico" sizes="any" />
+    <script>
+        (function () {
+            var theme = 'light';
+            try {
+                var saved = localStorage.getItem('it-theme');
+                if (saved === 'dark' || saved === 'light') {
+                    theme = saved;
+                } else if (typeof window.matchMedia === 'function'
+                    && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    theme = 'dark';
+                }
+            } catch (e) { }
+            document.documentElement.setAttribute('data-bs-theme', theme);
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/settings.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="st-header">
+        <h1 class="st-title">Settings</h1>
+        <label class="st-search">
+            <svg class="it-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.3-4.3"></path></svg>
+            <input id="stSearch" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" />
+        </label>
+        <a class="it-pill it-pill-ghost st-back" asp-area="" asp-controller="Home" asp-action="Index">Back to app</a>
+    </header>
+
+    <main class="st-main" role="main">
+        @RenderBody()
+    </main>
+
+    <div id="stToast" class="st-toast" role="status" aria-live="polite"></div>
+
+    <script src="~/js/settings.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

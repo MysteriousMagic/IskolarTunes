@@ -1,0 +1,82 @@
+﻿@using IskolarTunes.Services
+@using IskolarTunes.ViewModels
+@model SettingsViewModel
+@{
+    ViewData["Title"] = "Settings";
+    Layout = "_SettingsLayout";
+    var sections = SettingsCatalog.Sections;
+    string Slug(string s) => s.ToLowerInvariant().Replace(" & ", "-").Replace(' ', '-');
+}
+@Html.AntiForgeryToken()
+
+<div class="st-shell" data-save-url="@Url.Action("Save", "Settings")">
+    <nav class="st-nav" aria-label="Settings sections">
+        @for (var i = 0; i < sections.Length; i++)
+        {
+            var slug = Slug(sections[i]);
+            <a href="#@slug" class="st-nav-item@(i == 0 ? " active" : "")" data-section="@slug">@sections[i]</a>
+        }
+    </nav>
+
+    <div class="st-content">
+        <div class="st-empty" id="stEmpty" hidden>No settings match your search.</div>
+
+        @for (var i = 0; i < sections.Length; i++)
+        {
+            var slug = Slug(sections[i]);
+            var items = SettingsCatalog.All.Where(d => d.Section == i).ToList();
+            <section class="st-section@(i == 0 ? " active" : "")" id="@slug" aria-labelledby="h-@slug">
+                <h2 class="st-h2" id="h-@slug">@sections[i]</h2>
+
+                @foreach (var d in items)
+                {
+                    var val = Model.Values[d.Key];
+                    var soon = d.Status == SettingStatus.ComingSoon;
+                    var search = (d.Label + " " + d.Description).ToLowerInvariant();
+                    var on = val == "1";
+                    var onText = on ? "true" : "false";
+
+                    <div class="st-row@(soon ? " soon" : "")" data-search="@search">
+                        <div class="st-row-text">
+                            <div class="st-row-title">
+                                @d.Label
+                                @if (soon)
+                                {
+                                    <span class="st-badge">Coming soon</span>
+                                }
+                            </div>
+                            <div class="st-row-desc">@d.Description</div>
+                        </div>
+                        <div class="st-ctl">
+                            @if (d.Kind == SettingKind.Toggle)
+                            {
+                                <button type="button" class="st-switch" role="switch" aria-checked="@onText"
+                                        aria-label="@d.Label" data-key="@d.Key" disabled="@soon"></button>
+                            }
+                            else if (d.Kind == SettingKind.Choice)
+                            {
+                                <div class="st-chips" role="radiogroup" aria-label="@d.Label" data-key="@d.Key">
+                                    @for (var o = 0; o < d.Options.Length; o++)
+                                    {
+                                        var chosen = val == o.ToString();
+                                        <button type="button" class="st-chip@(chosen ? " on" : "")" role="radio"
+                                                aria-checked="@(chosen ? "true" : "false")" data-value="@o"
+                                                disabled="@soon">
+                                            @d.Options[o]
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <input type="range" class="st-range" min="@d.Min" max="@d.Max" value="@val"
+                                       data-key="@d.Key" data-unit="@d.Unit" aria-label="@d.Label" disabled="@soon" />
+                                <span class="st-val">@(val + d.Unit)</span>
+                            }
+                        </div>
+                    </div>
+                }
+            </section>
+        }
+    </div>
+</div>
