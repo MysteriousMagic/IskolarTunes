@@ -19,4 +19,6 @@ public class ArtistViewModel
     public int TotalPlays { get; set; }
     public int TotalLikes { get; set; }
     public List<ArtistTrackViewModel> Tracks { get; set; } = new();
+
+    public PublicProfileViewModel? Profile { get; set; }
 }

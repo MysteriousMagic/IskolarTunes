@@ -3,6 +3,7 @@ using IskolarTunes.Models;
 using IskolarTunes.ViewModels;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace IskolarTunes.Services;
 
@@ -174,5 +175,125 @@ public class ProfileService
         }
 
         return errors;
+    }
+
+    // What another person may see. Only allowed columns are selected, so private data never leaves the database.
+    public async Task<PublicProfileViewModel?> GetPublicAsync(string targetId, string viewerId)
+    {
+        var u = await _db.Users.AsNoTracking()
+            .Where(x => x.Id == targetId)
+            .Select(x => new
+            {
+                x.College,
+                x.Program,
+                x.Birthdate,
+                x.Bio,
+                x.Location,
+                x.Website,
+                x.Pronouns,
+                x.PublicFields,
+                Links = x.SocialLinks
+                    .Where(l => l.IsPublic)
+                    .OrderBy(l => l.Id)
+                    .Select(l => new { l.Platform, l.Label, l.Value })
+                    .ToList()
+            })
+            .FirstOrDefaultAsync();
+        if (u == null) return null;
+
+        var isMe = targetId == viewerId;
+        var prefs = await _db.UserSettings.AsNoTracking()
+            .Where(s => s.UserId == targetId && (s.Key == "vis" || s.Key == "pubplays"))
+            .ToDictionaryAsync(s => s.Key, s => s.Value);
+
+        var profile = new PublicProfileViewModel
+        {
+            ShowPlays = isMe || prefs.GetValueOrDefault("pubplays") != "0"
+        };
+
+        // "vis" = 1 means Only me
+        if (!isMe && prefs.GetValueOrDefault("vis") == "1") return profile;
+
+        var pub = u.PublicFields;
+        if (pub.HasFlag(ProfileField.College)) profile.College = u.College;
+        if (pub.HasFlag(ProfileField.Program)) profile.Program = u.Program;
+        if (pub.HasFlag(ProfileField.Pronouns)) profile.Pronouns = u.Pronouns;
+        if (pub.HasFlag(ProfileField.Location)) profile.Location = u.Location;
+        if (pub.HasFlag(ProfileField.Bio)) profile.Bio = u.Bio;
+
+        if (pub.HasFlag(ProfileField.Birthdate) && u.Birthdate is { } b)
+            profile.Birthdate = b.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+
+        if (pub.HasFlag(ProfileField.Website) && u.Website != null
+            && u.Website.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            profile.Website = u.Website;
+
+        foreach (var l in u.Links)
+        {
+            var href = SocialLinkRules.ToHref(l.Platform, l.Value);
+            if (href != null && !href.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) continue;
+
+            profile.Links.Add(new PublicLinkViewModel
+            {
+                Name = l.Platform == SocialPlatform.Other ? (l.Label ?? "Link") : SocialLinkRules.DisplayName(l.Platform),
+                Text = LinkText(l.Platform, l.Value),
+                Href = href
+            });
+        }
+
+        return profile;
+    }
+
+    private static string LinkText(SocialPlatform platform, string value)
+    {
+        if (platform == SocialPlatform.Discord) return value;
+        if (platform == SocialPlatform.Telegram) return "@" + value;
+        if (Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        {
+            var host = uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host;
+            return host + uri.AbsolutePath.TrimEnd('/');
+        }
+        return value;
+    }
+
+    // Everything we store about one person, for "Export my data".
+    public async Task<object?> ExportAsync(string userId)
+    {
+        var u = await _db.Users.AsNoTracking()
+            .Include(x => x.SocialLinks)
+            .FirstOrDefaultAsync(x => x.Id == userId);
+        if (u == null) return null;
+
+        var settings = await _db.UserSettings.AsNoTracking()
+            .Where(s => s.UserId == userId)
+            .ToDictionaryAsync(s => s.Key, s => s.Value);
+
+        var tracks = await _db.Tracks.AsNoTracking()
+            .Where(t => t.UploaderId == userId)
+            .OrderBy(t => t.UploadedAt)
+            .Select(t => new { t.Id, t.Title, t.Genre, t.UploadedAt, t.PlayCount })
+            .ToListAsync();
+
+        return new
+        {
+            exportedAt = DateTime.UtcNow,
+            account = new { u.UserName, u.Email, u.PhoneNumber, u.CreatedAt, u.TwoFactorEnabled },
+            profile = new
+            {
+                u.FullName,
+                u.College,
+                u.Program,
+                Birthdate = u.Birthdate?.ToString("yyyy-MM-dd"),
+                u.Bio,
+                u.Location,
+                u.Website,
+                u.Pronouns,
+                publicFields = u.PublicFields.ToString()
+            },
+            socialLinks = u.SocialLinks.OrderBy(l => l.Id)
+                .Select(l => new { platform = l.Platform.ToString(), l.Label, l.Value, l.IsPublic }),
+            settings,
+            tracks
+        };
     }
 }

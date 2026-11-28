@@ -282,80 +282,6 @@
         color: #fff;
     }
 
-/* ---- Display and accessibility settings (applied on this page) ---- */
-html[data-st-dens="compact"] .st-row {
-    padding: 10px 0;
-}
-
-html[data-st-rmot] *,
-html[data-st-rmot] *::before,
-html[data-st-rmot] *::after {
-    animation: none !important;
-    transition: none !important;
-}
-
-html[data-st-hic] .st-section,
-html[data-st-hic] .st-row,
-html[data-st-hic] .st-chip {
-    border-color: var(--it-tx);
-}
-
-html[data-st-hic] .st-row-desc,
-html[data-st-hic] .st-val {
-    color: var(--it-tx);
-}
-
-html[data-st-focus] :focus-visible {
-    outline: 3px solid var(--it-ac);
-    outline-offset: 2px;
-}
-
-/* ---- Small screens ---- */
-@media (max-width: 767.98px) {
-    .st-header {
-        padding: 0 16px;
-        gap: 12px;
-    }
-
-    .st-title {
-        font-size: 18px;
-    }
-
-    .st-main {
-        padding: 16px 16px 48px;
-    }
-
-    .st-shell {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 16px;
-    }
-
-    .st-nav {
-        position: static;
-        flex-direction: row;
-        overflow-x: auto;
-        padding-bottom: 4px;
-    }
-
-    .st-nav-item {
-        flex: none;
-        white-space: nowrap;
-    }
-
-    .st-section {
-        padding: 4px 18px 8px;
-    }
-
-    .st-row {
-        flex-wrap: wrap;
-        gap: 12px;
-    }
-
-    .st-range {
-        width: 140px;
-    }
-}
-
 /* ---- Profile form ---- */
 .st-h3 {
     margin: 26px 0 4px;
@@ -510,3 +436,122 @@ html[data-st-focus] :focus-visible {
     padding: 18px 0 8px;
     border-top: 1px solid var(--it-ln);
 }
+
+/* ---- Public profile card (artist page) ---- */
+.pf-bio {
+    margin: 0 0 16px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.pf-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 14px 24px;
+    margin: 0 0 16px;
+}
+
+    .pf-facts dt {
+        color: var(--it-mu);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+
+    .pf-facts dd {
+        margin: 2px 0 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+.pf-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pf-link {
+    display: inline-flex;
+    flex-direction: column;
+    max-width: 100%;
+    padding: 10px 16px;
+    border: 1px solid var(--it-ln);
+    border-radius: 14px;
+    color: var(--it-tx);
+    text-decoration: none;
+}
+
+a.pf-link:hover {
+    background: var(--it-hl);
+    color: var(--it-tx);
+}
+
+.pf-link-name {
+    color: var(--it-mu);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.pf-link-text {
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* ---- Security and danger zone ---- */
+.st-pw {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 360px;
+}
+
+    .st-pw .st-in {
+        width: 100%;
+    }
+
+.st-row form {
+    margin: 0;
+}
+
+.it-pill.st-pill-danger {
+    border-color: #B3261E;
+    background: #B3261E;
+    color: #fff;
+}
+
+    .it-pill.st-pill-danger:hover {
+        color: #fff;
+    }
+
+[data-bs-theme="dark"] .it-pill.st-pill-danger {
+    border-color: #FF8A80;
+    background: #FF8A80;
+    color: #2A1213;
+}
+
+    [data-bs-theme="dark"] .it-pill.st-pill-danger:hover {
+        color: #2A1213;
+    }
+
+.st-delete-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 360px;
+    padding: 16px;
+    border: 1px solid #B3261E;
+    border-radius: 16px;
+}
+
+    .st-delete-box[hidden] {
+        display: none;
+    }
+
+    .st-delete-box .st-in {
+        width: 100%;
+    }

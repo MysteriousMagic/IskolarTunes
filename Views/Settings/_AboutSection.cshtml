@@ -1,0 +1,17 @@
+﻿@{
+    var version = typeof(IskolarTunes.Controllers.SettingsController).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+}
+
+<div class="st-row" data-search="app name iskolartunes">
+    <div class="st-row-text"><div class="st-row-title">IskolarTunes</div><div class="st-row-desc">A music app for PUP Manila students.</div></div>
+    <div class="st-ctl"><span class="st-info">Version @version</span></div>
+</div>
+
+<div class="st-row" data-search="course project comp 019">
+    <div class="st-row-text"><div class="st-row-title">Course project</div><div class="st-row-desc">Built with ASP.NET Core MVC for COMP 019, Application Development and Emerging Technologies.</div></div>
+</div>
+
+<div class="st-row" data-search="privacy policy">
+    <div class="st-row-text"><div class="st-row-title">Privacy policy</div><div class="st-row-desc">How your information is handled.</div></div>
+    <div class="st-ctl"><a class="it-pill it-pill-ghost" asp-controller="Home" asp-action="Privacy">Read</a></div>
+</div>

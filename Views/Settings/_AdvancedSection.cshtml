@@ -1,0 +1,38 @@
+﻿@using IskolarTunes.ViewModels
+@model SecurityInfo
+
+<div class="st-row" data-search="export download my data json">
+    <div class="st-row-text">
+        <div class="st-row-title">Export my data</div>
+        <div class="st-row-desc">Download your account, profile, links, settings and uploads as one JSON file.</div>
+    </div>
+    <div class="st-ctl">
+        <a class="it-pill it-pill-ghost" asp-controller="Settings" asp-action="Export">Download</a>
+    </div>
+</div>
+
+<div class="st-row" data-search="reset settings defaults">
+    <div class="st-row-text">
+        <div class="st-row-title">Reset settings</div>
+        <div class="st-row-desc">Put every setting back to its default. Your profile and uploads are not changed.</div>
+    </div>
+    <div class="st-ctl">
+        <form asp-controller="Settings" asp-action="Reset" method="post" data-confirm="Reset all settings to their defaults?">
+            <button type="submit" class="it-pill it-pill-ghost">Reset</button>
+        </form>
+    </div>
+</div>
+
+<div class="st-row st-col" data-search="delete account remove permanently">
+    <div class="st-row-text">
+        <div class="st-row-title">Delete account</div>
+        <div class="st-row-desc">Permanently delete your account. This cannot be undone.</div>
+    </div>
+    <div><button id="stDeleteToggle" type="button" class="it-pill st-pill-danger">Delete account</button></div>
+    <div id="stDeleteBox" class="st-delete-box" hidden>
+        <label class="st-row-desc" for="stDeleteConfirm">@(Model.HasPassword ? "Enter your password to confirm." : "Type your email address to confirm.")</label>
+        <input id="stDeleteConfirm" type="@(Model.HasPassword ? "password" : "text")" class="st-in" autocomplete="off" />
+        <div class="st-err" data-err="Delete"></div>
+        <div><button id="stDeleteGo" type="button" class="it-pill st-pill-danger">Permanently delete</button></div>
+    </div>
+</div>

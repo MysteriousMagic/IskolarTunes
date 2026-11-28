@@ -9,7 +9,8 @@
 }
 @Html.AntiForgeryToken()
 
-<div class="st-shell" data-save-url="@Url.Action("Save", "Settings")" data-profile-url="@Url.Action("SaveProfile", "Settings")">
+<div class="st-shell" data-save-url="@Url.Action("Save", "Settings")" data-profile-url="@Url.Action("SaveProfile", "Settings")" 
+    data-password-url="@Url.Action("ChangePassword", "Settings")" data-delete-url="@Url.Action("DeleteAccount", "Settings")">
     <nav class="st-nav" aria-label="Settings sections">
         @for (var i = 0; i < sections.Length; i++)
         {
@@ -30,6 +31,18 @@
                 @if (i == 0 && Model.Profile != null)
                 {
                     <partial name="_AccountSection" model="Model.Profile" />
+                }
+                else if (i == 1 && Model.Security != null)
+                {
+                    <partial name="_SecuritySection" model="Model.Security" />
+                }
+                else if (i == 11 && Model.Security != null)
+                {
+                    <partial name="_AdvancedSection" model="Model.Security" />
+                }
+                else if (i == 12)
+                {
+                    <partial name="_AboutSection" />
                 }
 
                 @foreach (var d in items)

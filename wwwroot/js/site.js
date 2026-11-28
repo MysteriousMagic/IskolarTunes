@@ -260,3 +260,13 @@
     updateProgress();
     render();
 })();
+
+// IskolarTunes: load the per-user display preferences (text size, density, accessibility).
+(function () {
+    var cur = document.currentScript;
+    if (!cur || !cur.src) return;
+    var s = document.createElement('script');
+    s.src = cur.src.replace(/site\.js.*$/, 'prefs.js');
+    s.defer = true;
+    document.head.appendChild(s);
+})();

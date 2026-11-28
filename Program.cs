@@ -51,6 +51,7 @@ builder.Services.AddControllersWithViews(options =>
 
 builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<ProfileService>();
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 
 // Slows down automated login/registration attacks (per IP address)
 builder.Services.AddRateLimiter(options =>

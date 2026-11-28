@@ -6,7 +6,15 @@
     string Grad(int id) => "it-g" + (id % 5);
     string Plural(int n, string one, string many) => n == 1 ? one : many;
     var n = Model.Tracks.Count;
+    var p = Model.Profile;
+    var showPlays = p?.ShowPlays ?? true;
+
+    var stats = n + " " + Plural(n, "track", "tracks");
+    if (showPlays) stats += " · " + Model.TotalPlays + " " + Plural(Model.TotalPlays, "play", "plays");
+    stats += " · " + Model.TotalLikes + " " + Plural(Model.TotalLikes, "like", "likes");
 }
+
+<link rel="stylesheet" href="~/css/settings.css" asp-append-version="true" />
 
 <div class="it-stack">
     <section class="it-hero it-artist-hero" aria-labelledby="artistName">
@@ -14,7 +22,7 @@
         <div class="it-hero-copy">
             <div class="it-kicker">ARTIST@(string.IsNullOrWhiteSpace(Model.College) ? "" : " · " + Model.College)</div>
             <h1 id="artistName">@Model.Name</h1>
-            <p class="it-hero-sub">@n @Plural(n, "track", "tracks") · @Model.TotalPlays @Plural(Model.TotalPlays, "play", "plays") · @Model.TotalLikes @Plural(Model.TotalLikes, "like", "likes")</p>
+            <p class="it-hero-sub">@stats</p>
             <div class="it-hero-actions">
                 @if (Model.IsMe)
                 {
@@ -28,6 +36,74 @@
             </div>
         </div>
     </section>
+
+    @if (p != null && p.HasDetails)
+    {
+        <section class="it-card pf-card" aria-labelledby="artistAbout">
+            <h2 class="it-h2" id="artistAbout">About</h2>
+
+            @if (p.Bio != null)
+            {
+                <p class="pf-bio">@p.Bio</p>
+            }
+
+            @if (p.Program != null || p.Pronouns != null || p.Location != null || p.Birthdate != null)
+            {
+                <dl class="pf-facts">
+                    @if (p.Program != null)
+                    {
+                        <div><dt>Program</dt><dd>@p.Program</dd></div>
+                    }
+                    @if (p.Pronouns != null)
+                    {
+                        <div><dt>Pronouns</dt><dd>@p.Pronouns</dd></div>
+                    }
+                    @if (p.Location != null)
+                    {
+                        <div><dt>Location</dt><dd>@p.Location</dd></div>
+                    }
+                    @if (p.Birthdate != null)
+                    {
+                        <div><dt>Birthdate</dt><dd>@p.Birthdate</dd></div>
+                    }
+                </dl>
+            }
+
+            @if (p.Website != null || p.Links.Count > 0)
+            {
+                <ul class="pf-links">
+                    @if (p.Website != null)
+                    {
+                        <li>
+                            <a class="pf-link" href="@p.Website" target="_blank" rel="noopener noreferrer nofollow">
+                                <span class="pf-link-name">Website</span>
+                                <span class="pf-link-text">@p.Website</span>
+                            </a>
+                        </li>
+                    }
+                    @foreach (var l in p.Links)
+                    {
+                        <li>
+                            @if (l.Href != null)
+                            {
+                                <a class="pf-link" href="@l.Href" target="_blank" rel="noopener noreferrer nofollow">
+                                    <span class="pf-link-name">@l.Name</span>
+                                    <span class="pf-link-text">@l.Text</span>
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="pf-link">
+                                    <span class="pf-link-name">@l.Name</span>
+                                    <span class="pf-link-text">@l.Text</span>
+                                </span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
 
     <section aria-labelledby="artistTracks">
         <h2 class="it-h2" id="artistTracks">Tracks</h2>
@@ -43,6 +119,8 @@
                 @for (var i = 0; i < n; i++)
                 {
                     var t = Model.Tracks[i];
+                    var meta = (showPlays ? t.PlayCount + " " + Plural(t.PlayCount, "play", "plays") + " · " : "")
+                        + t.LikeCount + " " + Plural(t.LikeCount, "like", "likes");
                     <a class="it-row" asp-controller="Tracks" asp-action="Details" asp-route-id="@t.Id">
                         <span class="it-rank">@(i + 1)</span>
                         <span class="it-art it-art-sm @Grad(t.Id)">
@@ -55,7 +133,7 @@
                             <span class="it-row-title">@t.Title</span>
                             <span class="it-row-sub">@(string.IsNullOrWhiteSpace(t.Genre) ? "No genre" : t.Genre)</span>
                         </span>
-                        <span class="it-row-meta">@t.PlayCount @Plural(t.PlayCount, "play", "plays") · @t.LikeCount @Plural(t.LikeCount, "like", "likes")</span>
+                        <span class="it-row-meta">@meta</span>
                     </a>
                 }
             </div>

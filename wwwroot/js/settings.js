@@ -6,11 +6,15 @@
     if (!shell) return;
 
     var saveUrl = shell.getAttribute('data-save-url');
+    var profileUrl = shell.getAttribute('data-profile-url');
+    var passwordUrl = shell.getAttribute('data-password-url');
+    var deleteUrl = shell.getAttribute('data-delete-url');
     var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
     var toastEl = document.getElementById('stToast');
     var toastTimer = null;
+    var CLIENT = ['txt', 'dens', 'rmot', 'hic', 'focus', 'spin'];
 
-    // ---- Toast and saving ----
+    // ---- Toast and requests ----
     function toast(message, isError) {
         toastEl.textContent = message;
         toastEl.classList.toggle('bad', !!isError);
@@ -32,37 +36,60 @@
             .catch(function () { toast('Could not save. Please try again.', true); });
     }
 
-    // ---- Apply a setting instantly ----
-    function setFlag(name, on) {
-        if (on) root.setAttribute(name, ''); else root.removeAttribute(name);
+    function postJson(url, payload) {
+        return fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': tokenInput ? tokenInput.value : ''
+            },
+            body: JSON.stringify(payload)
+        }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (body) {
+                return { ok: r.ok, body: body };
+            });
+        });
     }
 
-    function apply(key, value) {
-        switch (key) {
-            case 'theme':
-                var theme = value === '1' ? 'light' : 'dark';
-                root.setAttribute('data-bs-theme', theme);
-                try { localStorage.setItem('it-theme', theme); } catch (e) { }
-                break;
-            case 'txt':
-                var base = window.innerWidth >= 768 ? 16 : 14;
-                root.style.fontSize = (base * Number(value) / 100) + 'px';
-                break;
-            case 'dens':
-                root.setAttribute('data-st-dens', value === '1' ? 'compact' : 'comfortable');
-                break;
-            case 'rmot': setFlag('data-st-rmot', value === '1'); break;
-            case 'hic': setFlag('data-st-hic', value === '1'); break;
-            case 'focus': setFlag('data-st-focus', value === '1'); break;
-        }
+    function clearErrors() {
+        shell.querySelectorAll('.st-err').forEach(function (e) { e.textContent = ''; });
     }
 
+    function showErrors(list, rows) {
+        var general = false;
+        var first = null;
+        list.forEach(function (er) {
+            var target = null;
+            var m = /^Links\[(\d+)\]\./.exec(er.field);
+            if (m && rows && rows[Number(m[1])]) {
+                target = rows[Number(m[1])].querySelector('.st-err');
+            } else {
+                target = shell.querySelector('.st-err[data-err="' + er.field + '"]');
+            }
+            if (target) {
+                target.textContent = target.textContent ? target.textContent + ' ' + er.message : er.message;
+                if (!first) first = target;
+            } else {
+                general = true;
+            }
+        });
+        toast(general ? 'Please check your entries.' : 'Fix the highlighted fields.', true);
+        if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+
+    // ---- Applying settings ----
     function change(key, value) {
-        apply(key, value);
+        if (key === 'theme') {
+            var theme = value === '1' ? 'light' : 'dark';
+            root.setAttribute('data-bs-theme', theme);
+            try { localStorage.setItem('it-theme', theme); } catch (e) { }
+        } else if (window.itPrefs && CLIENT.indexOf(key) !== -1) {
+            window.itPrefs.set(key, value);
+        }
         save(key, value);
     }
 
-    // ---- Controls ----
     function selectChip(group, chip) {
         group.querySelectorAll('.st-chip').forEach(function (c) {
             var is = c === chip;
@@ -91,13 +118,21 @@
         var r = e.target;
         if (!r.classList || !r.classList.contains('st-range')) return;
         r.nextElementSibling.textContent = r.value + (r.getAttribute('data-unit') || '');
-        apply(r.getAttribute('data-key'), r.value);
+        if (window.itPrefs && CLIENT.indexOf(r.getAttribute('data-key')) !== -1) {
+            window.itPrefs.set(r.getAttribute('data-key'), r.value);
+        }
     });
 
     shell.addEventListener('change', function (e) {
         var r = e.target;
         if (!r.classList || !r.classList.contains('st-range')) return;
         save(r.getAttribute('data-key'), r.value);
+    });
+
+    // Ask before dangerous actions (forms marked with data-confirm)
+    shell.addEventListener('submit', function (e) {
+        var msg = e.target.getAttribute && e.target.getAttribute('data-confirm');
+        if (msg && !window.confirm(msg)) e.preventDefault();
     });
 
     // ---- Apply saved values when the page opens ----
@@ -107,18 +142,23 @@
         selectChip(themeGroup, themeGroup.querySelector('.st-chip[data-value="' + current + '"]'));
     }
 
-    shell.querySelectorAll('.st-switch[data-key]:not(:disabled)').forEach(function (sw) {
-        apply(sw.getAttribute('data-key'), sw.getAttribute('aria-checked') === 'true' ? '1' : '0');
-    });
-    shell.querySelectorAll('.st-chips[data-key]').forEach(function (group) {
-        var on = group.querySelector('.st-chip.on');
-        if (on && group.getAttribute('data-key') !== 'theme') {
-            apply(group.getAttribute('data-key'), on.getAttribute('data-value'));
-        }
-    });
-    shell.querySelectorAll('.st-range:not(:disabled)').forEach(function (r) {
-        apply(r.getAttribute('data-key'), r.value);
-    });
+    function domValue(key) {
+        var el = shell.querySelector('[data-key="' + key + '"]');
+        if (!el) return null;
+        if (el.classList.contains('st-switch')) return el.getAttribute('aria-checked') === 'true' ? '1' : '0';
+        if (el.classList.contains('st-range')) return el.value;
+        var on = el.querySelector('.st-chip.on');
+        return on ? on.getAttribute('data-value') : null;
+    }
+
+    if (window.itPrefs) {
+        var initial = {};
+        CLIENT.forEach(function (k) {
+            var v = domValue(k);
+            if (v !== null) initial[k] = v;
+        });
+        window.itPrefs.merge(initial);
+    }
 
     // ---- Section nav ----
     var sections = Array.prototype.slice.call(shell.querySelectorAll('.st-section'));
@@ -164,7 +204,7 @@
         sections.forEach(function (s) {
             var hit = false;
             s.querySelectorAll('.st-row').forEach(function (row) {
-                var match = !q || row.getAttribute('data-search').indexOf(q) !== -1;
+                var match = !q || (row.getAttribute('data-search') || '').indexOf(q) !== -1;
                 row.classList.toggle('nomatch', !match);
                 if (match) hit = true;
             });
@@ -175,7 +215,6 @@
     });
 
     // ---- Profile ----
-    var profileUrl = shell.getAttribute('data-profile-url');
     var linksBox = document.getElementById('stLinks');
     var linkTpl = document.getElementById('stLinkTpl');
     var addBtn = document.getElementById('stAddLink');
@@ -259,59 +298,81 @@
             return data;
         };
 
-        var clearErrors = function () {
-            shell.querySelectorAll('.st-err').forEach(function (e) { e.textContent = ''; });
-        };
-
-        var showErrors = function (list) {
-            var general = false;
-            var first = null;
-            list.forEach(function (er) {
-                var target = null;
-                var m = /^Links\[(\d+)\]\./.exec(er.field);
-                if (m && submittedRows[Number(m[1])]) {
-                    target = submittedRows[Number(m[1])].querySelector('.st-err');
-                } else {
-                    target = shell.querySelector('.st-err[data-err="' + er.field + '"]');
-                }
-                if (target) {
-                    target.textContent = er.message;
-                    if (!first) first = target;
-                } else {
-                    general = true;
-                }
-            });
-            toast(general ? 'Please check your entries.' : 'Fix the highlighted fields.', true);
-            if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        };
-
         saveBtn.addEventListener('click', function () {
             clearErrors();
             var payload = collect();
             saveBtn.disabled = true;
 
-            fetch(profileUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': tokenInput ? tokenInput.value : ''
-                },
-                body: JSON.stringify(payload)
-            })
-                .then(function (r) {
-                    return r.json().catch(function () { return {}; }).then(function (body) {
-                        return { ok: r.ok, body: body };
-                    });
-                })
+            postJson(profileUrl, payload)
                 .then(function (res) {
                     if (res.ok) toast('Profile saved');
-                    else if (res.body && res.body.errors) showErrors(res.body.errors);
+                    else if (res.body && res.body.errors) showErrors(res.body.errors, submittedRows);
                     else toast('Could not save. Please try again.', true);
                 })
                 .catch(function () { toast('Could not save. Please try again.', true); })
                 .then(function () { saveBtn.disabled = false; });
         });
     }
-})();
 
+    // ---- Change password ----
+    var pwBtn = document.getElementById('stPwSave');
+    if (pwBtn) {
+        pwBtn.addEventListener('click', function () {
+            clearErrors();
+            var cur = document.getElementById('stPwCur');
+            var n1 = document.getElementById('stPwNew');
+            var n2 = document.getElementById('stPwNew2');
+            pwBtn.disabled = true;
+
+            postJson(passwordUrl, {
+                currentPassword: cur ? cur.value : null,
+                newPassword: n1.value,
+                confirmPassword: n2.value
+            })
+                .then(function (res) {
+                    if (res.ok) {
+                        toast('Password updated');
+                        if (cur) cur.value = '';
+                        n1.value = '';
+                        n2.value = '';
+                    } else if (res.body && res.body.errors) {
+                        showErrors(res.body.errors);
+                    } else {
+                        toast('Could not update the password.', true);
+                    }
+                })
+                .catch(function () { toast('Could not update the password.', true); })
+                .then(function () { pwBtn.disabled = false; });
+        });
+    }
+
+    // ---- Delete account ----
+    var delToggle = document.getElementById('stDeleteToggle');
+    var delBox = document.getElementById('stDeleteBox');
+    var delGo = document.getElementById('stDeleteGo');
+    var delInput = document.getElementById('stDeleteConfirm');
+
+    if (delToggle && delBox && delGo && delInput) {
+        delToggle.addEventListener('click', function () {
+            delBox.hidden = !delBox.hidden;
+            if (!delBox.hidden) delInput.focus();
+        });
+
+        delGo.addEventListener('click', function () {
+            clearErrors();
+            delGo.disabled = true;
+            postJson(deleteUrl, { confirm: delInput.value })
+                .then(function (res) {
+                    if (res.ok) {
+                        window.location.href = (res.body && res.body.redirect) || '/';
+                    } else if (res.body && res.body.errors) {
+                        showErrors(res.body.errors);
+                    } else {
+                        toast('Could not delete the account.', true);
+                    }
+                })
+                .catch(function () { toast('Could not delete the account.', true); })
+                .then(function () { delGo.disabled = false; });
+        });
+    }
+})();

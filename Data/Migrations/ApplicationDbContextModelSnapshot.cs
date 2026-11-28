@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128131613_AddCollegeToUser";
+    public override string LastMigrationId => "20261128183449_AddSettingsAndProfile";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -34,6 +34,13 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("AccessFailedCount")
                     .HasColumnType("int");
+
+                b.Property<string>("Bio")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<DateOnly?>("Birthdate")
+                    .HasColumnType("date");
 
                 b.Property<string>("College")
                     .HasMaxLength(10)
@@ -56,6 +63,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("FullName")
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Location")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
 
                 b.Property<bool>("LockoutEnabled")
                     .HasColumnType("bit");
@@ -80,6 +91,19 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("PhoneNumberConfirmed")
                     .HasColumnType("bit");
 
+                b.Property<string>("Program")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("Pronouns")
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<int>("PublicFields")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(3);
+
                 b.Property<string>("SecurityStamp")
                     .HasColumnType("nvarchar(max)");
 
@@ -89,6 +113,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("UserName")
                     .HasMaxLength(256)
                     .HasColumnType("nvarchar(256)");
+
+                b.Property<string>("Website")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
 
                 b.HasKey("Id");
 
@@ -256,6 +284,72 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TrackId", "PlayedAt");
 
                 b.ToTable("TrackPlays");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.UserSetting", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("nvarchar(60)");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "Key")
+                    .IsUnique();
+
+                b.ToTable("UserSettings");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.UserSocialLink", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<bool>("IsPublic")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Label")
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("UserSocialLinks");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -474,6 +568,28 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("IskolarTunes.Models.UserSetting", b =>
+            {
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.UserSocialLink", b =>
+            {
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "User")
+                    .WithMany("SocialLinks")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
             {
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -523,6 +639,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.ApplicationUser", b =>
+            {
+                b.Navigation("SocialLinks");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.Playlist", b =>
