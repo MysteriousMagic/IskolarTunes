@@ -1,4 +1,5 @@
-﻿using IskolarTunes.Data;
+﻿using System.Data;
+using IskolarTunes.Data;
 using IskolarTunes.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -210,8 +211,16 @@ public class PlaylistsController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AddTrack(int playlistId, int trackId)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+
+        // Lock the playlist row so concurrent additions to this playlist cannot choose the same position.
+        var locked = await _context.Playlists
+            .Where(p => p.Id == playlistId)
+            .ExecuteUpdateAsync(updates => updates.SetProperty(p => p.Name, p => p.Name));
+
+        if (locked == 0) return NotFound();
+
         var playlist = await _context.Playlists
-            .Include(p => p.PlaylistTracks)
             .FirstOrDefaultAsync(p => p.Id == playlistId);
 
         if (playlist == null) return NotFound();
@@ -219,21 +228,26 @@ public class PlaylistsController : Controller
 
         if (!await _context.Tracks.AnyAsync(t => t.Id == trackId)) return NotFound();
 
-        if (!playlist.PlaylistTracks.Any(pt => pt.TrackId == trackId))
+        var alreadyAdded = await _context.PlaylistTracks
+            .AnyAsync(pt => pt.PlaylistId == playlistId && pt.TrackId == trackId);
+
+        if (!alreadyAdded)
         {
-            var nextPosition = playlist.PlaylistTracks.Any()
-                ? playlist.PlaylistTracks.Max(pt => pt.Position) + 1
-                : 1;
+            var maxPosition = await _context.PlaylistTracks
+                .Where(pt => pt.PlaylistId == playlistId)
+                .Select(pt => (int?)pt.Position)
+                .MaxAsync();
 
             _context.PlaylistTracks.Add(new PlaylistTrack
             {
                 PlaylistId = playlistId,
                 TrackId = trackId,
-                Position = nextPosition
+                Position = (maxPosition ?? 0) + 1
             });
             await _context.SaveChangesAsync();
         }
 
+        await transaction.CommitAsync();
         return RedirectToAction(nameof(Details), new { id = playlistId });
     }
 
