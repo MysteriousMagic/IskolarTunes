@@ -86,7 +86,7 @@
                             }
                             else
                             {
-                                <input type="range" class="st-range" min="@d.Min" max="@d.Max" value="@val"
+                                <input type="range" class="st-range" min="@d.Min" max="@d.Max" step="@(d.Key == "txt" ? 5 : 1)" value="@val"
                                        data-key="@d.Key" data-unit="@d.Unit" aria-label="@d.Label" disabled="@soon" />
                                 <span class="st-val">@(val + d.Unit)</span>
                             }

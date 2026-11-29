@@ -118,15 +118,14 @@
         var r = e.target;
         if (!r.classList || !r.classList.contains('st-range')) return;
         r.nextElementSibling.textContent = r.value + (r.getAttribute('data-unit') || '');
-        if (window.itPrefs && CLIENT.indexOf(r.getAttribute('data-key')) !== -1) {
-            window.itPrefs.set(r.getAttribute('data-key'), r.value);
-        }
     });
 
     shell.addEventListener('change', function (e) {
         var r = e.target;
         if (!r.classList || !r.classList.contains('st-range')) return;
-        save(r.getAttribute('data-key'), r.value);
+        var key = r.getAttribute('data-key');
+        if (window.itPrefs && CLIENT.indexOf(key) !== -1) window.itPrefs.set(key, r.value);
+        save(key, r.value);
     });
 
     // Ask before dangerous actions (forms marked with data-confirm)

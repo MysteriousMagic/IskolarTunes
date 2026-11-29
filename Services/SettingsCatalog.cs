@@ -38,7 +38,7 @@ public static class SettingsCatalog
         C("lang", 0, "Language", "Interface language", new[] { "English", "Filipino" }, 0, Soon),
 
         // 1 Security
-        T("alertlogin", 1, "Login alerts", "Email me when a new device signs in", true, Soon),
+        T("alertlogin", 1, "Login alerts", "Email me when this account signs in from a new browser", true),
 
         // 2 Playback
         T("autoplay", 2, "Autoplay", "Keep playing similar songs when your queue ends", true),
@@ -56,7 +56,7 @@ public static class SettingsCatalog
         C("theme", 4, "Theme", "Choose light or dark", new[] { "Dark", "Light" }, 0),
         T("spin", 4, "Spinning vinyl", "Animate the record while music plays", true),
         C("dens", 4, "Density", "How tightly lists are packed", new[] { "Comfortable", "Compact" }, 0),
-        S("txt", 4, "Text size", "Make text larger or smaller", 85, 130, "%", 100),
+        S("txt", 4, "Text size", "Scales text and the whole interface", 75, 200, "%", 100),
         T("showpnl", 4, "Open Now playing panel automatically", "Show the panel when a song starts", false, Soon),
 
         // 5 Notifications (saved now; dedications and email features read them later)

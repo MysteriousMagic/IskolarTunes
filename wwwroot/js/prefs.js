@@ -26,10 +26,18 @@
         if (value === null) root.removeAttribute(name); else root.setAttribute(name, value);
     }
 
+    var canZoom = !!(window.CSS && CSS.supports && CSS.supports('zoom', '1.5'));
+
     function fitText() {
-        if (textPct === 100) { root.style.fontSize = ''; return; }
-        var base = window.innerWidth >= 768 ? 16 : 14;
-        root.style.fontSize = (base * textPct / 100) + 'px';
+        root.style.zoom = '';
+        root.style.fontSize = '';
+        if (textPct === 100) return;
+        if (canZoom) {
+            root.style.zoom = String(textPct / 100);
+        } else {
+            var base = window.innerWidth >= 768 ? 16 : 14;
+            root.style.fontSize = (base * textPct / 100) + 'px';
+        }
     }
     window.addEventListener('resize', fitText);
 
@@ -37,7 +45,7 @@
         switch (key) {
             case 'txt':
                 var n = Number(value);
-                textPct = (n >= 85 && n <= 130) ? n : 100;
+                textPct = (n >= 75 && n <= 200) ? n : 100;
                 fitText();
                 break;
             case 'dens': setAttr('data-it-dens', value === '1' ? 'compact' : 'comfortable'); break;

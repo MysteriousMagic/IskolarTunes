@@ -51,6 +51,24 @@ builder.Services.AddControllersWithViews(options =>
 
 builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<ProfileService>();
+
+builder.Services.AddScoped<LoginAlertService>();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    var previous = options.Events.OnSignedIn;
+    options.Events.OnSignedIn = async ctx =>
+    {
+        await previous(ctx);
+
+        // Only real sign-ins. Refreshing an existing session keeps its old issue time.
+        if (ctx.Properties.IssuedUtc is { } issued
+            && DateTimeOffset.UtcNow - issued > TimeSpan.FromSeconds(30)) return;
+
+        var alerts = ctx.HttpContext.RequestServices.GetRequiredService<LoginAlertService>();
+        await alerts.HandleSignInAsync(ctx.HttpContext, ctx.Principal!);
+    };
+});
+
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 
 // Slows down automated login/registration attacks (per IP address)
