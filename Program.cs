@@ -3,6 +3,7 @@ using IskolarTunes.Data;
 using IskolarTunes.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using IskolarTunes.Services;
@@ -34,6 +35,30 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 })
 .AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<ApplicationDbContext>();
+
+builder.Services.AddRazorPages(options =>
+{
+    var rateLimitedPages = new[]
+    {
+        "/Account/Login",
+        "/Account/LoginWith2fa",
+        "/Account/LoginWithRecoveryCode",
+        "/Account/Register",
+        "/Account/ExternalLogin",
+        "/Account/ForgotPassword",
+        "/Account/ResendEmailConfirmation",
+        "/Account/ResetPassword"
+    };
+
+    foreach (var page in rateLimitedPages)
+    {
+        options.Conventions.AddAreaPageRouteModelConvention("Identity", page, model =>
+        {
+            foreach (var selector in model.Selectors)
+                selector.EndpointMetadata.Add(new EnableRateLimitingAttribute("auth"));
+        });
+    }
+});
 
 builder.Services.ConfigureApplicationCookie(o =>
 {
@@ -131,7 +156,6 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 app.MapRazorPages()
-   .RequireRateLimiting("auth")
    .WithStaticAssets();
 
 app.Run();
