@@ -13,6 +13,7 @@ namespace IskolarTunes.Controllers;
 public class TracksController : Controller
 {
     private readonly ApplicationDbContext _context;
+    private readonly ILogger<TracksController> _logger;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IWebHostEnvironment _env;
 
@@ -23,12 +24,15 @@ public class TracksController : Controller
 
     public TracksController(ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        IWebHostEnvironment env)
+        IWebHostEnvironment env,
+        ILogger<TracksController> logger)
     {
         _context = context;
+        _logger = logger;
         _userManager = userManager;
         _env = env;
     }
+
     [HttpGet]
     public async Task<IActionResult> Trending()
     {
@@ -180,20 +184,35 @@ public class TracksController : Controller
 
         if (!ModelState.IsValid) return View(vm);
 
+        string? audioPath = null;
+        string? coverPath = null;
+
         var track = new Track
         {
             Title = vm.Title,
             Genre = vm.Genre,
             Description = vm.Description,
-            UploaderId = _userManager.GetUserId(User)!,
-            AudioFilePath = await SaveFileAsync(vm.AudioFile!, "audio")
+            UploaderId = _userManager.GetUserId(User)!
         };
 
-        if (vm.CoverImage != null)
-            track.CoverImagePath = await SaveFileAsync(vm.CoverImage, "covers");
+        try
+        {
+            audioPath = await SaveFileAsync(vm.AudioFile!, "audio");
+            if (vm.CoverImage != null)
+                coverPath = await SaveFileAsync(vm.CoverImage, "covers");
 
-        _context.Tracks.Add(track);
-        await _context.SaveChangesAsync();
+            track.AudioFilePath = audioPath;
+            track.CoverImagePath = coverPath;
+
+            _context.Tracks.Add(track);
+            await _context.SaveChangesAsync();
+        }
+        catch
+        {
+            DeleteFile(audioPath, "audio");
+            DeleteFile(coverPath, "covers");
+            throw;
+        }
 
         TempData["Success"] = "Track uploaded.";
         return RedirectToAction(nameof(Details), new { id = track.Id });
@@ -242,23 +261,40 @@ public class TracksController : Controller
             return View(vm);
         }
 
-        track.Title = vm.Title;
-        track.Genre = vm.Genre;
-        track.Description = vm.Description;
+        var oldAudioPath = track.AudioFilePath;
+        var oldCoverPath = track.CoverImagePath;
+        string? newAudioPath = null;
+        string? newCoverPath = null;
 
-        if (vm.AudioFile != null)
+        try
         {
-            DeleteFile(track.AudioFilePath, "audio");
-            track.AudioFilePath = await SaveFileAsync(vm.AudioFile, "audio");
+            if (vm.AudioFile != null)
+                newAudioPath = await SaveFileAsync(vm.AudioFile, "audio");
+            if (vm.CoverImage != null)
+                newCoverPath = await SaveFileAsync(vm.CoverImage, "covers");
+
+            track.Title = vm.Title;
+            track.Genre = vm.Genre;
+            track.Description = vm.Description;
+
+            if (newAudioPath != null)
+                track.AudioFilePath = newAudioPath;
+            if (newCoverPath != null)
+                track.CoverImagePath = newCoverPath;
+
+            await _context.SaveChangesAsync();
+        }
+        catch
+        {
+            DeleteFile(newAudioPath, "audio");
+            DeleteFile(newCoverPath, "covers");
+            throw;
         }
 
-        if (vm.CoverImage != null)
-        {
-            DeleteFile(track.CoverImagePath, "covers");
-            track.CoverImagePath = await SaveFileAsync(vm.CoverImage, "covers");
-        }
-
-        await _context.SaveChangesAsync();
+        if (newAudioPath != null)
+            DeleteFile(oldAudioPath, "audio");
+        if (newCoverPath != null)
+            DeleteFile(oldCoverPath, "covers");
 
         TempData["Success"] = "Track updated.";
         return RedirectToAction(nameof(Details), new { id = track.Id });
@@ -286,11 +322,14 @@ public class TracksController : Controller
         if (track == null) return RedirectToAction(nameof(Index));
         if (!IsOwner(track)) return Forbid();
 
-        DeleteFile(track.AudioFilePath, "audio");
-        DeleteFile(track.CoverImagePath, "covers");
+        var audioPath = track.AudioFilePath;
+        var coverPath = track.CoverImagePath;
 
         _context.Tracks.Remove(track);
         await _context.SaveChangesAsync();
+
+        DeleteFile(audioPath, "audio");
+        DeleteFile(coverPath, "covers");
 
         TempData["Success"] = "Track deleted.";
         return RedirectToAction(nameof(Index));
@@ -372,20 +411,40 @@ public class TracksController : Controller
         var fileName = $"{Guid.NewGuid():N}{Path.GetExtension(file.FileName).ToLowerInvariant()}";
         var fullPath = Path.Combine(folderPath, fileName);
 
-        using var stream = new FileStream(fullPath, FileMode.Create);
-        await file.CopyToAsync(stream);
-
-        return fileName;
+        try
+        {
+            await using var stream = new FileStream(
+                fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await file.CopyToAsync(stream);
+            return fileName;
+        }
+        catch
+        {
+            DeleteFile(fileName, folder);
+            throw;
+        }
     }
 
     private void DeleteFile(string? fileName, string folder)
     {
-        if (string.IsNullOrEmpty(fileName)) return;
+        if (string.IsNullOrWhiteSpace(fileName)) return;
 
         var safeName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(safeName)) return;
+
         var fullPath = Path.Combine(_env.ContentRootPath, "PrivateUploads", folder, safeName);
 
-        if (System.IO.File.Exists(fullPath))
+        try
+        {
             System.IO.File.Delete(fullPath);
+        }
+        catch (IOException ex)
+        {
+            _logger.LogWarning(ex, "Could not delete a track media file.");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogWarning(ex, "Permission denied while deleting a track media file.");
+        }
     }
 }
