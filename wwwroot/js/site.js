@@ -44,10 +44,18 @@
     var playUrl = app.getAttribute('data-play-url');
     var likeUrl = app.getAttribute('data-like-url');
 
-    var audio = new Audio();
-    audio.preload = 'none';
+    // Two audio elements, so the next song can start while the current one ends
+    // (this is what makes crossfade and gapless possible).
+    var players = [new Audio(), new Audio()];
+    players.forEach(function (a) { a.preload = 'none'; });
+    var audio = players[0]; // the one you hear
+    var spare = players[1]; // the next one, preloaded
 
     var cur = 0, playing = false, shuffle = false, failed = false, recordedFor = null;
+    var upcoming;            // undefined = not decided yet, -1 = the queue ends here, else the next index
+    var crossing = false, fadeTimer = null, fadeGuard = null;
+    var userVolume = 1, muted = false;
+
     var start = parseInt(app.getAttribute('data-start'), 10);
     for (var s = 0; s < tracks.length; s++) { if (tracks[s].id === start) cur = s; }
 
@@ -72,48 +80,314 @@
         });
     }
 
-    function nextIndex() {
-        if (tracks.length === 1) return 0;
-        if (shuffle) {
-            var r;
-            do { r = Math.floor(Math.random() * tracks.length); } while (r === cur);
-            return r;
-        }
-        return (cur + 1) % tracks.length;
+    // ---- Settings (read from the saved per-user preferences) ----
+    var DEFAULTS = {
+        autoplay: '1', rep: '0', xfade: '0', gapless: '0', norm: '0',
+        eq: '0', mono: '0', showpnl: '0', keyson: '1', announce: '1'
+    };
+    var prefCache = null;
+
+    function pref(key) {
+        if (!prefCache && window.itPrefs) prefCache = window.itPrefs.read();
+        var v = prefCache ? prefCache[key] : undefined;
+        return v === undefined || v === null ? DEFAULTS[key] : String(v);
     }
 
+    // ---- Sound effects (equalizer, mono, normalize) ----
+    var ctx = null, fx = null, fxFailed = false;
+    var EQ_PRESETS = [
+        { low: 0, mid: 0, high: 0, freq: 1000 },   // Flat
+        { low: 7, mid: 0, high: -1, freq: 1000 },  // Bass boost
+        { low: -3, mid: 4, high: 1, freq: 2500 },  // Vocal
+        { low: 2, mid: 1, high: 3, freq: 3000 }    // Acoustic
+    ];
+
+    function buildGraph() {
+        if (fx || fxFailed) return;
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { fxFailed = true; return; }
+        try {
+            ctx = new AC();
+            var input = ctx.createGain();
+            var low = ctx.createBiquadFilter();
+            low.type = 'lowshelf';
+            low.frequency.value = 150;
+            var mid = ctx.createBiquadFilter();
+            mid.type = 'peaking';
+            mid.Q.value = 0.9;
+            var high = ctx.createBiquadFilter();
+            high.type = 'highshelf';
+            high.frequency.value = 6000;
+            var mono = ctx.createGain();
+            mono.channelCount = 1;
+            mono.channelInterpretation = 'speakers';
+            var comp = ctx.createDynamicsCompressor();
+            var master = ctx.createGain();
+
+            input.connect(low);
+            low.connect(mid);
+            mid.connect(high);
+            high.connect(mono);
+            mono.connect(comp);
+            comp.connect(master);
+            master.connect(ctx.destination);
+
+            players.forEach(function (a) { ctx.createMediaElementSource(a).connect(input); });
+            fx = { low: low, mid: mid, high: high, mono: mono, comp: comp, master: master };
+        } catch (e) {
+            fxFailed = true;
+            fx = null;
+        }
+    }
+
+    function applyFx() {
+        var eq = Number(pref('eq')) || 0;
+        var mono = pref('mono') === '1';
+        var norm = pref('norm') === '1';
+
+        if (!fx) {
+            if (eq === 0 && !mono && !norm) return; // nothing to change: play straight through
+            buildGraph();
+            if (!fx) return;
+        }
+
+        var p = EQ_PRESETS[eq] || EQ_PRESETS[0];
+        fx.low.gain.value = p.low;
+        fx.mid.gain.value = p.mid;
+        fx.mid.frequency.value = p.freq;
+        fx.high.gain.value = p.high;
+        fx.mono.channelCountMode = mono ? 'explicit' : 'max';
+
+        if (norm) {
+            fx.comp.threshold.value = -26;
+            fx.comp.knee.value = 24;
+            fx.comp.ratio.value = 6;
+            fx.comp.attack.value = 0.005;
+            fx.comp.release.value = 0.25;
+            fx.master.gain.value = 1.35;
+        } else {
+            fx.comp.threshold.value = 0;
+            fx.comp.ratio.value = 1;
+            fx.master.gain.value = 1;
+        }
+
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+    }
+
+    // ---- Which song comes next ----
+    function randomOther() {
+        if (tracks.length === 1) return 0;
+        var r;
+        do { r = Math.floor(Math.random() * tracks.length); } while (r === cur);
+        return r;
+    }
+
+    // Used by the Next button: always moves on.
+    function manualNext() {
+        if (tracks.length === 1) return 0;
+        return shuffle ? randomOther() : (cur + 1) % tracks.length;
+    }
+
+    function similarAfterEnd() {
+        var genre = tracks[cur].genre;
+        var pool = [];
+        for (var i = 0; i < tracks.length; i++) {
+            if (i !== cur && genre && tracks[i].genre === genre) pool.push(i);
+        }
+        return pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+    }
+
+    // Used when a song ends on its own: follows Default repeat and Autoplay.
+    function peekNext() {
+        if (upcoming !== undefined) return upcoming;
+        var n = tracks.length;
+        var rep = pref('rep');
+        var idx;
+
+        if (rep === '2') idx = cur;                                   // repeat one
+        else if (n === 1) idx = (rep === '1' || pref('autoplay') === '1') ? 0 : -1;
+        else if (shuffle) idx = randomOther();
+        else if (cur < n - 1) idx = cur + 1;
+        else if (rep === '1') idx = 0;                                // repeat all
+        else if (pref('autoplay') === '1') idx = similarAfterEnd();   // keep going
+        else idx = -1;                                                // the queue ends
+
+        upcoming = idx;
+        return idx;
+    }
+
+    // ---- Loading, crossfade and gapless ----
+    function setSrc(a, id) {
+        if (a._id === id && a.getAttribute('src')) return;
+        a._id = id;
+        a.src = audioUrl + id;
+    }
+
+    function leadSeconds() {
+        var x = Number(pref('xfade')) || 0;
+        if (x > 0) return x;
+        return pref('gapless') === '1' ? 0.06 : 0;
+    }
+
+    function preloadNext() {
+        if (crossing || leadSeconds() <= 0) return;
+        var nx = peekNext();
+        if (nx < 0) return;
+        spare.preload = 'auto';
+        setSrc(spare, tracks[nx].id);
+    }
+
+    function cancelFadeTimers() {
+        if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+        if (fadeGuard) { clearTimeout(fadeGuard); fadeGuard = null; }
+    }
+
+    function unload(a) {
+        a.pause();
+        a.removeAttribute('src');
+        a._id = null;
+        try { a.load(); } catch (e) { }
+    }
+
+    function cancelFade() {
+        cancelFadeTimers();
+        if (crossing) {
+            crossing = false;
+            unload(spare);
+        }
+        audio.volume = userVolume;
+    }
+
+    function finishCross(out, inc) {
+        if (!crossing) return;
+        cancelFadeTimers();
+        crossing = false;
+        unload(out);
+        inc.volume = userVolume;
+        preloadNext();
+    }
+
+    function crossTo(idx, fadeSec) {
+        if (crossing) return;
+        var out = audio, inc = spare;
+
+        cur = idx;
+        failed = false;
+        recordedFor = null;
+        upcoming = undefined;
+
+        setSrc(inc, tracks[idx].id);
+        inc.volume = fadeSec > 0 ? 0 : userVolume;
+
+        audio = inc;
+        spare = out;
+        crossing = true;
+        tryPlay();
+
+        var dur = fadeSec > 0 ? fadeSec : 0.4;
+        var t0 = Date.now();
+        fadeTimer = setInterval(function () {
+            var k = Math.min(1, (Date.now() - t0) / (dur * 1000));
+            if (fadeSec > 0) {
+                out.volume = userVolume * Math.cos(k * Math.PI / 2);
+                inc.volume = userVolume * Math.sin(k * Math.PI / 2);
+            }
+            if (k >= 1) finishCross(out, inc);
+        }, 40);
+        fadeGuard = setTimeout(function () { finishCross(out, inc); }, dur * 1000 + 2000);
+
+        updateProgress();
+        render();
+    }
+
+    // Checks every 50 ms whether the next song should start now.
+    function tick() {
+        if (crossing || !playing || !hasDuration()) return;
+        var lead = leadSeconds();
+        if (lead <= 0) return;
+        if (audio.duration - audio.currentTime > lead + 0.05) return;
+        var nx = peekNext();
+        if (nx < 0) return;
+        crossTo(nx, (Number(pref('xfade')) || 0) > 0 ? lead : 0);
+    }
+    setInterval(tick, 50);
+
+    // ---- Basic controls ----
     function tryPlay() {
+        applyFx();
         var p = audio.play();
-        if (p && p.catch) p.catch(function () { playing = false; failed = true; render(); });
+        if (p && p.catch) {
+            p.catch(function (err) {
+                if (err && err.name === 'AbortError') return;
+                playing = false;
+                failed = true;
+                render();
+            });
+        }
     }
 
     function goTo(i, autoplay) {
+        cancelFade();
         cur = i;
         failed = false;
         recordedFor = null;
-        audio.src = audioUrl + tracks[i].id;
+        upcoming = undefined;
+
+        var id = tracks[i].id;
+        var same = audio._id === id && !!audio.getAttribute('src');
+        setSrc(audio, id);
+        if (same) { try { audio.currentTime = 0; } catch (e) { } }
+        audio.volume = userVolume;
+
         updateProgress();
         if (autoplay) tryPlay();
         render();
     }
 
+    function advance() {
+        var nx = peekNext();
+        if (nx < 0) { playing = false; render(); return; }
+        goTo(nx, true);
+    }
+
     function toggle() {
-        if (!audio.src) { goTo(cur, true); return; }
+        if (!audio.getAttribute('src')) { goTo(cur, true); return; }
         if (audio.paused) tryPlay(); else audio.pause();
     }
 
     function playById(id) {
         for (var i = 0; i < tracks.length; i++) {
             if (tracks[i].id === id) {
-                if (i === cur && audio.src) toggle(); else goTo(i, true);
+                if (i === cur && audio.getAttribute('src')) toggle(); else goTo(i, true);
                 return;
             }
         }
     }
 
     function prev() {
-        if (audio.src && audio.currentTime > 3) { audio.currentTime = 0; return; }
+        if (audio.getAttribute('src') && audio.currentTime > 3) { audio.currentTime = 0; return; }
         goTo((cur - 1 + tracks.length) % tracks.length, true);
+    }
+
+    function seekBy(sec) {
+        if (!hasDuration()) return;
+        audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + sec));
+    }
+
+    function setVolume(v) {
+        userVolume = Math.max(0, Math.min(1, v));
+        if (!crossing) { audio.volume = userVolume; spare.volume = userVolume; }
+    }
+
+    function toggleMute() {
+        muted = !muted;
+        players.forEach(function (a) { a.muted = muted; });
+    }
+
+    function toggleShuffle() {
+        shuffle = !shuffle;
+        upcoming = undefined;
+        render();
     }
 
     function like() {
@@ -124,13 +398,43 @@
             .catch(function () { });
     }
 
+    // ---- Things that happen when a song starts ----
+    var live = null;
+
+    function announce(t) {
+        if (pref('announce') !== '1') return;
+        if (!live) {
+            live = make('div', 'visually-hidden');
+            live.setAttribute('role', 'status');
+            live.setAttribute('aria-live', 'polite');
+            document.body.appendChild(live);
+        }
+        live.textContent = '';
+        setTimeout(function () { live.textContent = 'Now playing: ' + t.title + ' by ' + t.artist; }, 50);
+    }
+
+    function showPanel() {
+        if (pref('showpnl') !== '1') return;
+        var card = document.querySelector('section[aria-label="Now playing"]');
+        if (!card) return;
+        var r = card.getBoundingClientRect();
+        if (r.top >= 0 && r.bottom <= window.innerHeight) return;
+        var calm = document.documentElement.hasAttribute('data-it-rmot')
+            || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        card.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+    }
+
     function recordPlay() {
         var t = tracks[cur];
         if (recordedFor === t.id) return;
         recordedFor = t.id;
         postForm(playUrl, t.id).catch(function () { });
+        announce(t);
+        showPanel();
+        preloadNext();
     }
 
+    // ---- Display ----
     var seek = $('itSeek');
     function updateProgress() {
         var pct = hasDuration() ? (audio.currentTime / audio.duration) * 100 : 0;
@@ -200,7 +504,7 @@
         setText('itTicker', status + ' ► ' + t.title);
 
         var sub = t.artist + (t.genre ? ' · ' + t.genre : '');
-        if (audio.src && hasDuration()) sub += ' · ' + fmt(audio.duration);
+        if (audio.getAttribute('src') && hasDuration()) sub += ' · ' + fmt(audio.duration);
         setText('itTickerSub', sub);
 
         setText('itDockTitle', t.title);
@@ -227,13 +531,16 @@
         renderStops();
     }
 
-    audio.addEventListener('play', function () { playing = true; failed = false; render(); });
-    audio.addEventListener('playing', recordPlay);
-    audio.addEventListener('pause', function () { playing = false; render(); });
-    audio.addEventListener('ended', function () { goTo(nextIndex(), true); });
-    audio.addEventListener('timeupdate', updateProgress);
-    audio.addEventListener('loadedmetadata', function () { updateProgress(); render(); });
-    audio.addEventListener('error', function () { playing = false; failed = true; render(); });
+    // ---- Events (only the element you are listening to updates the screen) ----
+    players.forEach(function (a) {
+        a.addEventListener('play', function () { if (a !== audio) return; playing = true; failed = false; render(); });
+        a.addEventListener('playing', function () { if (a !== audio) return; recordPlay(); });
+        a.addEventListener('pause', function () { if (a !== audio) return; playing = false; render(); });
+        a.addEventListener('ended', function () { if (a !== audio) return; advance(); });
+        a.addEventListener('timeupdate', function () { if (a !== audio) return; updateProgress(); });
+        a.addEventListener('loadedmetadata', function () { if (a !== audio) return; updateProgress(); render(); });
+        a.addEventListener('error', function () { if (a !== audio) return; playing = false; failed = true; render(); });
+    });
 
     if (seek) {
         seek.addEventListener('input', function () {
@@ -249,12 +556,52 @@
         if (!act) return;
         switch (act.getAttribute('data-action')) {
             case 'toggle': toggle(); break;
-            case 'next': goTo(nextIndex(), true); break;
+            case 'next': goTo(manualNext(), true); break;
             case 'prev': prev(); break;
-            case 'shuffle': shuffle = !shuffle; render(); break;
+            case 'shuffle': toggleShuffle(); break;
             case 'like': like(); break;
         }
     });
+
+    // ---- Keyboard shortcuts ----
+    document.addEventListener('keydown', function (e) {
+        if (pref('keyson') !== '1') return;
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+
+        var t = e.target;
+        var tag = t && t.tagName ? t.tagName : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+        var onControl = tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY';
+        var started = !!audio.getAttribute('src');
+
+        switch (e.key) {
+            case ' ':
+                // Buttons keep their own Space behaviour, and Space still scrolls until a song has started.
+                if (onControl || !started) return;
+                e.preventDefault();
+                toggle();
+                break;
+            case 'n': case 'N': goTo(manualNext(), true); break;
+            case 'p': case 'P': prev(); break;
+            case 's': case 'S': toggleShuffle(); break;
+            case 'l': case 'L': like(); break;
+            case 'm': case 'M': toggleMute(); break;
+            case 'ArrowRight': if (started) { e.preventDefault(); seekBy(5); } break;
+            case 'ArrowLeft': if (started) { e.preventDefault(); seekBy(-5); } break;
+            case 'ArrowUp': if (e.shiftKey) { e.preventDefault(); setVolume(userVolume + 0.1); } break;
+            case 'ArrowDown': if (e.shiftKey) { e.preventDefault(); setVolume(userVolume - 0.1); } break;
+        }
+    });
+
+    // Settings changed (here, in another tab, or synced from the server)
+    function prefsChanged() {
+        prefCache = null;
+        upcoming = undefined;
+        applyFx();
+        preloadNext();
+    }
+    window.addEventListener('it-prefs', prefsChanged);
+    window.addEventListener('storage', function (e) { if (e.key === 'it-prefs') prefsChanged(); });
 
     document.body.classList.add('it-has-player');
     updateProgress();

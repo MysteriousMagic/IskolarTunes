@@ -12,7 +12,8 @@
     var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
     var toastEl = document.getElementById('stToast');
     var toastTimer = null;
-    var CLIENT = ['txt', 'dens', 'rmot', 'hic', 'focus', 'spin'];
+    var CLIENT = ['txt', 'dens', 'rmot', 'hic', 'focus', 'spin',
+        'autoplay', 'rep', 'xfade', 'gapless', 'norm', 'eq', 'mono', 'showpnl', 'keyson', 'announce'];
 
     // ---- Toast and requests ----
     function toast(message, isError) {

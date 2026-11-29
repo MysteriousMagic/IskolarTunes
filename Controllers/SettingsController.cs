@@ -14,7 +14,11 @@ namespace IskolarTunes.Controllers;
 [Route("settings")]
 public class SettingsController : Controller
 {
-    private static readonly string[] ClientKeys = { "theme", "txt", "dens", "rmot", "hic", "focus", "spin" };
+    private static readonly string[] ClientKeys =
+    {
+        "theme", "txt", "dens", "rmot", "hic", "focus", "spin",
+        "autoplay", "rep", "xfade", "gapless", "norm", "eq", "mono", "showpnl", "keyson", "announce"
+    };
 
     private readonly UserSettingsService _settings;
     private readonly ProfileService _profile;

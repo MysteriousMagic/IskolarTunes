@@ -68,11 +68,16 @@
         Object.keys(p).forEach(function (k) { apply(k, String(p[k])); });
     }
 
+    function fire() {
+        try { window.dispatchEvent(new Event('it-prefs')); } catch (e) { }
+    }
+
     function set(key, value) {
         var p = read();
         p[key] = value;
         write(p);
         apply(key, value);
+        fire();
     }
 
     function merge(obj) {
@@ -80,6 +85,7 @@
         Object.keys(obj).forEach(function (k) { p[k] = obj[k]; });
         write(p);
         applyAll(obj);
+        fire();
     }
 
     window.itPrefs = { set: set, merge: merge, read: read };

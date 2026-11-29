@@ -1,0 +1,21 @@
+﻿@{
+    var keys = new (string Key, string Does)[]
+    {
+        ("Space", "Play or pause (after you start a song)"),
+        ("N", "Next song"),
+        ("P", "Previous song"),
+        ("S", "Shuffle on or off"),
+        ("L", "Like or unlike"),
+        ("M", "Mute or unmute"),
+        ("← →", "Back or forward 5 seconds"),
+        ("Shift + ↑ ↓", "Volume up or down")
+    };
+}
+
+@foreach (var k in keys)
+{
+    <div class="st-row" data-search="@((k.Key + " " + k.Does).ToLowerInvariant())">
+        <div class="st-row-text"><div class="st-row-desc">@k.Does</div></div>
+        <div class="st-ctl"><kbd class="st-kbd">@k.Key</kbd></div>
+    </div>
+}

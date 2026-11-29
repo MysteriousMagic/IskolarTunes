@@ -555,3 +555,13 @@ a.pf-link:hover {
     .st-delete-box .st-in {
         width: 100%;
     }
+
+.st-kbd {
+    padding: 4px 10px;
+    border: 1px solid var(--it-ln);
+    border-bottom-width: 2px;
+    border-radius: 8px;
+    background: var(--it-hl);
+    color: var(--it-tx);
+    font: 600 12px/1 ui-monospace, Consolas, monospace;
+}

@@ -41,23 +41,23 @@ public static class SettingsCatalog
         T("alertlogin", 1, "Login alerts", "Email me when this account signs in from a new browser", true),
 
         // 2 Playback
-        T("autoplay", 2, "Autoplay", "Keep playing similar songs when your queue ends", true),
-        S("xfade", 2, "Crossfade", "Blend the end of a song into the next", 0, 12, " s", 0, Soon),
-        T("gapless", 2, "Gapless playback", "Remove silence between tracks", true, Soon),
-        T("norm", 2, "Normalize volume", "Keep loudness the same across songs", true, Soon),
+        T("autoplay", 2, "Autoplay", "When the queue ends, keep going with a song of the same genre", true),
+        S("xfade", 2, "Crossfade", "Blend the end of a song into the next (0 = off)", 0, 12, " s", 0),
+        T("gapless", 2, "Gapless playback", "Start the next song a split second early to remove silence", false),
+        T("norm", 2, "Normalize volume", "Even out loud and quiet parts so songs sound equally loud", false),
         T("fair", 2, "Fair Rotation discovery", "Give every artist an equal turn instead of ranking by popularity", true, Soon),
-        C("rep", 2, "Default repeat", "What happens at the end of a playlist", new[] { "Off", "All", "One" }, 0),
+        C("rep", 2, "Default repeat", "What happens when the queue ends", new[] { "Off", "All", "One" }, 0),
 
         // 3 Audio quality
-        C("eq", 3, "Equalizer", "Preset sound profile", new[] { "Flat", "Bass boost", "Vocal", "Acoustic" }, 0, Soon),
-        T("mono", 3, "Mono audio", "Play the same sound in both ears", false, Soon),
+        C("eq", 3, "Equalizer", "Preset sound profile", new[] { "Flat", "Bass boost", "Vocal", "Acoustic" }, 0),
+        T("mono", 3, "Mono audio", "Play the same sound in both ears", false),
 
         // 4 Display
         C("theme", 4, "Theme", "Choose light or dark", new[] { "Dark", "Light" }, 0),
         T("spin", 4, "Spinning vinyl", "Animate the record while music plays", true),
         C("dens", 4, "Density", "How tightly lists are packed", new[] { "Comfortable", "Compact" }, 0),
         S("txt", 4, "Text size", "Scales text and the whole interface", 75, 200, "%", 100),
-        T("showpnl", 4, "Open Now playing panel automatically", "Show the panel when a song starts", false, Soon),
+        T("showpnl", 4, "Open Now playing panel automatically", "Scroll to the Now playing card when a song starts", false),
 
         // 5 Notifications (saved now; dedications and email features read them later)
         T("nrel", 5, "New releases", "From artists you follow", true),
@@ -83,11 +83,11 @@ public static class SettingsCatalog
         // 8 Accessibility
         T("rmot", 8, "Reduce motion", "Turn off animations", false),
         T("hic", 8, "High contrast", "Stronger colors and borders", false),
-        T("announce", 8, "Announce track changes", "Tell screen readers when a new song starts", true, Soon),
+        T("announce", 8, "Announce track changes", "Tell screen readers when a new song starts", true),
         T("focus", 8, "Always show focus outlines", "Make keyboard focus easy to see", true),
 
         // 9 Shortcuts
-        T("keyson", 9, "Keyboard shortcuts", "Turn the shortcuts below on or off", true, Soon),
+        T("keyson", 9, "Keyboard shortcuts", "Turn the shortcuts below on or off", true),
 
         // 10 Artist tools
         C("dgen", 10, "Default genre", "Pre-filled on new uploads", new[] { "OPM", "Pop", "Rock", "Hip-Hop" }, 0),
