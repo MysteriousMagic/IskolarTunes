@@ -3,6 +3,7 @@ using IskolarTunes.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
@@ -63,13 +64,25 @@ public class TracksController : Controller
         var like = await _context.TrackLikes
             .FirstOrDefaultAsync(l => l.TrackId == id && l.UserId == userId);
 
+        TrackLike? likeToAdd = null;
         if (like == null)
-            _context.TrackLikes.Add(new TrackLike { TrackId = id, UserId = userId });
+        {
+            likeToAdd = new TrackLike { TrackId = id, UserId = userId };
+            _context.TrackLikes.Add(likeToAdd);
+        }
         else
+        {
             _context.TrackLikes.Remove(like);
+        }
 
-        try { await _context.SaveChangesAsync(); }
-        catch (DbUpdateException) { /* double-click hit the unique index; state is re-read below */ }
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (likeToAdd != null && IsUniqueConstraintViolation(ex))
+        {
+            _context.Entry(likeToAdd).State = EntityState.Detached;
+        }
 
         var liked = await _context.TrackLikes.AnyAsync(l => l.TrackId == id && l.UserId == userId);
         var count = await _context.TrackLikes.CountAsync(l => l.TrackId == id);
@@ -269,6 +282,17 @@ public class TracksController : Controller
     }
 
     // Helpers
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+    {
+        for (Exception? cause = exception; cause != null; cause = cause.InnerException)
+        {
+            if (cause is SqlException sqlException && sqlException.Number is 2601 or 2627)
+                return true;
+        }
+
+        return false;
+    }
+
     private bool IsOwner(Track track) => track.UploaderId == _userManager.GetUserId(User);
 
     private async Task ValidateFileAsync(IFormFile file, string field, string[] allowed, long maxBytes, string kind)
