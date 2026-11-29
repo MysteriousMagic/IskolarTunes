@@ -55,7 +55,7 @@ else
                         <td style="width:64px">
                             @if (!string.IsNullOrEmpty(item.CoverImagePath))
                             {
-                                <img src="@Url.Action("Cover", "Media", new { id = item.Id })" alt="Cover" width="56" height="56" style="object-fit:cover;border-radius:6px" />
+                                <img src="@Url.Action("Cover", "Media", new { id = item.Id })" alt="Cover art for @item.Title" width="56" height="56" style="object-fit:cover;border-radius:6px" />
                             }
                         </td>
                         <td>@item.Title</td>
@@ -72,7 +72,10 @@ else
                                          })" />
                             </div>
                         </td>
-                        <td><audio controls preload="none" data-track-id="@item.Id" src="@Url.Action("Audio", "Media", new { id = item.Id })" style="max-width:220px"></audio></td>
+                        <td><audio controls preload="none" data-track-id="@item.Id"
+                                   data-play-url="@Url.Action("RecordPlay", "Tracks", new { id = item.Id })"
+                                   aria-label="Audio player for @item.Title by @(item.Uploader?.FullName ?? "Unknown artist")"
+                                   src="@Url.Action("Audio", "Media", new { id = item.Id })" style="max-width:220px"></audio></td>
                         <td class="text-nowrap">
                             <a asp-action="Details" asp-route-id="@item.Id">Details</a>
                             @if (item.UploaderId == currentUserId)
@@ -93,17 +96,9 @@ else
 @section Scripts {
     <script src="~/js/likes.js" asp-append-version="true"></script>
     <script>
-        (() => {
-            // one play counted per track per page visit; "play" doesn't bubble, so listen in capture mode
-            const counted = new Set();
-            document.addEventListener('play', (e) => {
-                if (!(e.target instanceof HTMLAudioElement)) return;
-                const id = e.target.dataset.trackId;
-                if (id && !counted.has(id)) {
-                    counted.add(id);
-                    recordPlay(id);
-                }
-            }, true);
-        })();
+        document.addEventListener('play', (e) => {
+            if (!(e.target instanceof HTMLAudioElement)) return;
+            recordPlay(e.target.dataset.trackId, e.target.dataset.playUrl);
+        }, true);
     </script>
 }

@@ -1,4 +1,18 @@
-﻿// ===== Theme toggle =====
+﻿window.itAnnounceStatus = function (message) {
+    var status = document.getElementById('itRequestStatus');
+    if (!status) {
+        status = document.createElement('div');
+        status.id = 'itRequestStatus';
+        status.className = 'visually-hidden';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+        document.body.appendChild(status);
+    }
+    status.textContent = '';
+    window.setTimeout(function () { status.textContent = message; }, 0);
+};
+
+// ===== Theme toggle =====
 (function () {
     var root = document.documentElement;
     var btn = document.getElementById('themeToggle');
@@ -393,9 +407,18 @@
     function like() {
         var t = tracks[cur];
         postForm(likeUrl, t.id)
-            .then(function (r) { if (!r.ok) throw new Error('like failed'); return r.json(); })
-            .then(function (d) { t.liked = !!d.liked; t.likes = d.count; render(); })
-            .catch(function () { });
+            .then(function (r) {
+                if (!r.ok) throw new Error('like request failed');
+                return r.json();
+            })
+            .then(function (d) {
+                if (typeof d.liked !== 'boolean' || !Number.isInteger(d.count))
+                    throw new Error('invalid like response');
+                t.liked = d.liked;
+                t.likes = d.count;
+                render();
+            })
+            .catch(function () { window.itAnnounceStatus('Could not update the like. Please try again.'); });
     }
 
     // ---- Things that happen when a song starts ----
@@ -428,7 +451,11 @@
         var t = tracks[cur];
         if (recordedFor === t.id) return;
         recordedFor = t.id;
-        postForm(playUrl, t.id).catch(function () { });
+        postForm(playUrl, t.id)
+            .then(function (r) {
+                if (!r.ok) throw new Error('play request failed');
+            })
+            .catch(function () { window.itAnnounceStatus('Could not record this play. Please try again.'); });
         announce(t);
         showPanel();
         preloadNext();

@@ -18,7 +18,7 @@
     <div class="col-md-4">
         @if (!string.IsNullOrEmpty(Model.CoverImagePath))
         {
-            <img src="@Url.Action("Cover", "Media", new { id = Model.Id })" alt="Cover" class="img-fluid rounded" />
+            <img src="@Url.Action("Cover", "Media", new { id = Model.Id })" alt="Cover art for @Model.Title" class="img-fluid rounded" />
         }
     </div>
     <div class="col-md-8">
@@ -27,7 +27,11 @@
         <p class="mb-1">Genre: @(Model.Genre ?? "Not set")</p>
         <p class="mb-3">Uploaded: @Model.UploadedAt.ToString("MMM d, yyyy")</p>
         <p>@Model.Description</p>
-        <audio controls src="@Url.Action("Audio", "Media", new { id = Model.Id })" class="w-100 my-3"></audio>
+        <audio controls src="@Url.Action("Audio", "Media", new { id = Model.Id })"
+               data-track-id="@Model.Id"
+               data-play-url="@Url.Action("RecordPlay", "Tracks", new { id = Model.Id })"
+               aria-label="Audio player for @Model.Title by @(Model.Uploader?.FullName ?? "Unknown artist")"
+               class="w-100 my-3"></audio>
 
         <div class="d-flex flex-wrap align-items-center gap-2">
             <div class="tt">
@@ -54,8 +58,7 @@
     <script>
         const player = document.querySelector('audio');
         if (player) {
-            // counts one play per page visit, the first time the audio starts
-            player.addEventListener('play', () => recordPlay(@Model.Id), { once: true });
+            player.addEventListener('play', () => recordPlay(player.dataset.trackId, player.dataset.playUrl));
         }
     </script>
 }
