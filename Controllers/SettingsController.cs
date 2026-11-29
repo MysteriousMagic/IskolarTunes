@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using System.Text.Json;
 using IskolarTunes.Models;
+using IskolarTunes.Data;
 using IskolarTunes.Services;
 using IskolarTunes.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -24,17 +25,26 @@ public class SettingsController : Controller
     private readonly ProfileService _profile;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly ApplicationDbContext _db;
+    private readonly IWebHostEnvironment _environment;
+    private readonly ILogger<SettingsController> _logger;
 
     public SettingsController(
-        UserSettingsService settings,
-        ProfileService profile,
-        UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager)
+    UserSettingsService settings,
+    ProfileService profile,
+    UserManager<ApplicationUser> userManager,
+    SignInManager<ApplicationUser> signInManager,
+    ApplicationDbContext db,
+    IWebHostEnvironment environment,
+    ILogger<SettingsController> logger)
     {
         _settings = settings;
         _profile = profile;
         _userManager = userManager;
         _signInManager = signInManager;
+        _db = db;
+        _environment = environment;
+        _logger = logger;
     }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -191,18 +201,78 @@ public class SettingsController : Controller
                 hasPassword ? "That password is not correct." : "Type your email address exactly."));
         }
 
-        try
+        var ownedTrackMedia = await _db.Tracks
+    .AsNoTracking()
+    .Where(track => track.UploaderId == user.Id)
+    .Select(track => new { track.AudioFilePath, track.CoverImagePath })
+    .ToListAsync();
+
+        await using (var transaction = await _db.Database.BeginTransactionAsync())
         {
-            var result = await _userManager.DeleteAsync(user);
-            if (!result.Succeeded)
-                return Fail(new FieldError("Delete", "We could not delete your account. Please try again."));
+            try
+            {
+                await _db.TrackLikes
+                    .Where(like => like.UserId == user.Id)
+                    .ExecuteDeleteAsync();
+
+                await _db.TrackPlays
+                    .Where(play => play.UserId == user.Id)
+                    .ExecuteDeleteAsync();
+
+                await _db.Tracks
+                    .Where(track => track.UploaderId == user.Id)
+                    .ExecuteDeleteAsync();
+
+                var result = await _userManager.DeleteAsync(user);
+                if (!result.Succeeded)
+                {
+                    await transaction.RollbackAsync();
+                    return Fail(new FieldError("Delete", "We could not delete your account. Please try again."));
+                }
+
+                await transaction.CommitAsync();
+            }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                return Fail(new FieldError("Delete", "We could not delete your account because related data could not be removed."));
+            }
         }
-        catch (DbUpdateException)
+
+        foreach (var track in ownedTrackMedia)
         {
-            return Fail(new FieldError("Delete", "Your account still has linked data that blocks deletion."));
+            DeletePrivateUpload(track.AudioFilePath, "audio");
+            DeletePrivateUpload(track.CoverImagePath, "covers");
         }
 
         await _signInManager.SignOutAsync();
         return Ok(new { ok = true, redirect = Url.Action("Index", "Home") });
+    }
+
+    private void DeletePrivateUpload(string? fileName, string folder)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)) return;
+
+        var safeName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(safeName)) return;
+
+        var fullPath = Path.Combine(
+            _environment.ContentRootPath,
+            "PrivateUploads",
+            folder,
+            safeName);
+
+        try
+        {
+            System.IO.File.Delete(fullPath);
+        }
+        catch (IOException ex)
+        {
+            _logger.LogWarning(ex, "Could not delete an account's uploaded media file.");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogWarning(ex, "Permission denied while deleting an account's uploaded media file.");
+        }
     }
 }
