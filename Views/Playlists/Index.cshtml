@@ -1,9 +1,13 @@
 ﻿@using System.Security.Claims
-@model IEnumerable<Playlist>
+@using IskolarTunes.ViewModels
+@model LibraryViewModel
 @{
     ViewData["Title"] = "Playlists";
     var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    string Grad(int id) => "it-g" + (id % 5);
 }
+
+<link rel="stylesheet" href="~/css/settings.css" asp-append-version="true" />
 
 @if (TempData["Success"] != null)
 {
@@ -18,14 +22,68 @@
     }
 </div>
 
-@if (!Model.Any())
+@if (Model.LikedFirst)
+{
+    <section class="lib-liked" aria-labelledby="likedTitle">
+        <h2 class="it-h2" id="likedTitle">Liked songs</h2>
+        @if (Model.Liked.Count == 0)
+        {
+            <p class="it-muted">Songs you like will appear here.</p>
+        }
+        else
+        {
+            <div class="it-card it-list">
+                @foreach (var t in Model.Liked)
+                {
+                    <a class="it-row" href="@Url.Action("Details", "Tracks", new { id = t.Id })">
+                        <span class="it-art it-art-sm @Grad(t.Id)">
+                            @if (t.HasCover)
+                            {
+                                <img src="@Url.Content("~/media/cover/" + t.Id)" alt="" loading="lazy" />
+                            }
+                        </span>
+                        <span class="it-row-text">
+                            <span class="it-row-title">@t.Title</span>
+                            <span class="it-row-sub">@t.ArtistName</span>
+                        </span>
+                    </a>
+                }
+            </div>
+        }
+    </section>
+}
+
+@if (!Model.Playlists.Any())
 {
     <p class="text-muted">No playlists yet.</p>
+}
+else if (Model.Grid)
+{
+    <div class="lib-grid">
+        @foreach (var item in Model.Playlists)
+        {
+            <div class="it-card lib-card">
+                <a asp-action="Details" asp-route-id="@item.Id" class="lib-card-title">@item.Name</a>
+                <div class="small text-muted">
+                    by @item.Owner?.FullName &middot; @item.PlaylistTracks.Count track(s)
+                </div>
+                <div><span class="badge text-bg-secondary">@(item.IsPublic ? "Public" : "Private")</span></div>
+                @if (item.OwnerId == currentUserId)
+                {
+                    <div class="lib-actions text-nowrap">
+                        <a asp-action="Edit" asp-route-id="@item.Id">Edit</a>
+                        <span> | </span>
+                        <a asp-action="Delete" asp-route-id="@item.Id">Delete</a>
+                    </div>
+                }
+            </div>
+        }
+    </div>
 }
 else
 {
     <div class="list-group">
-        @foreach (var item in Model)
+        @foreach (var item in Model.Playlists)
         {
             <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>

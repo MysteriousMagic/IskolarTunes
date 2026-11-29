@@ -1,5 +1,6 @@
 using IskolarTunes.Data;
 using IskolarTunes.Models;
+using IskolarTunes.Services;
 using IskolarTunes.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +12,12 @@ namespace IskolarTunes.Controllers
     public class HomeController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly UserSettingsService _settings;
 
-        public HomeController(ApplicationDbContext context)
+        public HomeController(ApplicationDbContext context, UserSettingsService settings)
         {
             _context = context;
+            _settings = settings;
         }
 
         public async Task<IActionResult> Index(string? college, string? genre)
@@ -51,12 +54,28 @@ namespace IskolarTunes.Controllers
                 vm.Shelf = vm.Latest;
             }
 
-            vm.Trending = await Project(all, userId, since)
+            var prefs = await _settings.GetAllAsync(userId!);
+            var ranked = await Project(all, userId, since)
                 .Where(x => x.WeeklyPlays > 0)
                 .OrderByDescending(x => x.WeeklyPlays)
                 .ThenByDescending(x => x.LikeCount)
-                .Take(5)
                 .ToListAsync();
+
+            if (prefs["fair"] == "1")
+            {
+                // Fair Rotation: each artist appears once, and the order rotates every day.
+                var day = DateTime.UtcNow.ToString("yyyyMMdd");
+                vm.Trending = ranked
+                    .GroupBy(x => x.ArtistId)
+                    .Select(g => g.First())
+                    .OrderBy(x => StableHash(x.ArtistId + day))
+                    .Take(5)
+                    .ToList();
+            }
+            else
+            {
+                vm.Trending = ranked.Take(5).ToList();
+            }
 
             vm.Genres = await all
                 .Where(t => t.Genre != null && t.Genre != "")
@@ -68,6 +87,17 @@ namespace IskolarTunes.Controllers
                 .ToListAsync();
 
             return View(vm);
+        }
+
+        private static uint StableHash(string s)
+        {
+            uint h = 2166136261;
+            foreach (var c in s)
+            {
+                h ^= c;
+                h *= 16777619;
+            }
+            return h;
         }
 
         private static IQueryable<HomeTrackViewModel> Project(IQueryable<Track> query, string? userId, DateTime since) =>

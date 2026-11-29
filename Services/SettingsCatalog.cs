@@ -35,8 +35,7 @@ public static class SettingsCatalog
     public static readonly IReadOnlyList<SettingDef> All = new List<SettingDef>
     {
         // 0 Account
-        C("lang", 0, "Language", "Interface language", new[] { "English", "Filipino" }, 0, Soon),
-
+                C("lang", 0, "Language", "Language of the Settings page", new[] { "English", "Filipino" }, 0),
         // 1 Security
         T("alertlogin", 1, "Login alerts", "Email me when this account signs in from a new browser", true),
 
@@ -45,7 +44,7 @@ public static class SettingsCatalog
         S("xfade", 2, "Crossfade", "Blend the end of a song into the next (0 = off)", 0, 12, " s", 0),
         T("gapless", 2, "Gapless playback", "Start the next song a split second early to remove silence", false),
         T("norm", 2, "Normalize volume", "Even out loud and quiet parts so songs sound equally loud", false),
-        T("fair", 2, "Fair Rotation discovery", "Give every artist an equal turn instead of ranking by popularity", true, Soon),
+        T("fair", 2, "Fair Rotation discovery", "Trending shows each artist once and rotates them daily instead of ranking by plays", false),
         C("rep", 2, "Default repeat", "What happens when the queue ends", new[] { "Off", "All", "One" }, 0),
 
         // 3 Audio quality
@@ -76,9 +75,9 @@ public static class SettingsCatalog
         T("expl", 6, "Allow explicit content", "Show songs marked explicit", true, Soon),
 
         // 7 Library & storage
-        C("libv", 7, "Library view", "How your library is laid out", new[] { "Grid", "List" }, 0, Soon),
-        C("sort", 7, "Sort library by", "Default order", new[] { "Recents", "Alphabetical", "Creator" }, 0, Soon),
-        T("favfirst", 7, "Pin Liked songs first", "Keep favorites at the top of your library", true, Soon),
+        C("libv", 7, "Library view", "How your library is laid out", new[] { "Grid", "List" }, 1),
+        C("sort", 7, "Sort library by", "Default order", new[] { "Recents", "Alphabetical", "Creator" }, 0),
+        T("favfirst", 7, "Pin Liked songs first", "Show your liked songs above your playlists", false),
 
         // 8 Accessibility
         T("rmot", 8, "Reduce motion", "Turn off animations", false),

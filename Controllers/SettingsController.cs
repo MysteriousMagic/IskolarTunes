@@ -16,7 +16,7 @@ public class SettingsController : Controller
 {
     private static readonly string[] ClientKeys =
     {
-        "theme", "txt", "dens", "rmot", "hic", "focus", "spin",
+        "theme", "txt", "dens", "rmot", "hic", "focus", "spin", "lang",
         "autoplay", "rep", "xfade", "gapless", "norm", "eq", "mono", "showpnl", "keyson", "announce"
     };
 

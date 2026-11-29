@@ -565,3 +565,38 @@ a.pf-link:hover {
     color: var(--it-tx);
     font: 600 12px/1 ui-monospace, Consolas, monospace;
 }
+
+/* ---- Library ---- */
+.lib-liked {
+    margin-bottom: 24px;
+}
+
+.lib-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+}
+
+.lib-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 20px;
+}
+
+.lib-card-title {
+    color: var(--it-tx);
+    font-size: 18px;
+    font-weight: 800;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+    .lib-card-title:hover {
+        color: var(--it-ac);
+    }
+
+.lib-actions {
+    margin-top: auto;
+    padding-top: 8px;
+}
