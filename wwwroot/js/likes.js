@@ -4,28 +4,67 @@
 }
 
 async function ttPost(url) {
-    return fetch(url, { method: 'POST', headers: { 'RequestVerificationToken': ttToken() } });
+    return fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'RequestVerificationToken': ttToken() }
+    });
+}
+
+function reportRequestFailure(message) {
+    if (typeof window.itAnnounceStatus === 'function') {
+        window.itAnnounceStatus(message);
+    } else {
+        console.error(message);
+    }
 }
 
 document.addEventListener('click', async (e) => {
-    const btn = e.target.closest('.tt-like');
-    if (!btn) return;
+    const target = e.target instanceof Element ? e.target : null;
+    const btn = target && target.closest('.tt-like');
+    if (!btn || btn.disabled) return;
 
     btn.disabled = true;
     try {
-        const res = await ttPost('/Tracks/ToggleLike/' + btn.dataset.trackId);
-        if (res.ok) {
-            const data = await res.json();
-            btn.classList.toggle('is-liked', data.liked);
-            btn.setAttribute('aria-pressed', data.liked);
-            btn.querySelector('.tt-count').textContent = data.count;
-        }
+        const res = await ttPost(btn.dataset.likeUrl);
+        if (!res.ok) throw new Error('Like request failed with status ' + res.status);
+
+        const data = await res.json();
+        const count = btn.querySelector('.tt-count');
+        if (typeof data.liked !== 'boolean' || !Number.isInteger(data.count) || !count)
+            throw new Error('Like response was invalid');
+
+        btn.classList.toggle('is-liked', data.liked);
+        btn.setAttribute('aria-pressed', String(data.liked));
+        btn.setAttribute('aria-label', data.liked ? 'Unlike this track' : 'Like this track');
+        count.textContent = String(data.count);
+    } catch (error) {
+        console.error(error);
+        reportRequestFailure('Could not update the like. Please try again.');
     } finally {
         btn.disabled = false;
     }
 });
 
-// called by the audio player in the next step
-function recordPlay(trackId) {
-    ttPost('/Tracks/RecordPlay/' + trackId);
+const recordedPlays = new Set();
+const pendingPlays = new Map();
+
+function recordPlay(trackId, url) {
+    const id = String(trackId);
+    if (!id || !url || recordedPlays.has(id)) return Promise.resolve();
+    if (pendingPlays.has(id)) return pendingPlays.get(id);
+
+    const request = ttPost(url)
+        .then((res) => {
+            if (!res.ok) throw new Error('Play request failed with status ' + res.status);
+            recordedPlays.add(id);
+        })
+        .catch((error) => {
+            console.error(error);
+            reportRequestFailure('Could not record this play. Please try again.');
+        })
+        .finally(() => pendingPlays.delete(id));
+
+    pendingPlays.set(id, request);
+    return request;
 }
