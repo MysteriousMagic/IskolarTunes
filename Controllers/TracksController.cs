@@ -152,23 +152,38 @@ public class TracksController : Controller
 
         if (!ModelState.IsValid) return View(vm);
 
-        var track = new Track
+        var savedFiles = new List<(string FileName, string Folder)>();
+        try
         {
-            Title = vm.Title,
-            Genre = vm.Genre,
-            Description = vm.Description,
-            UploaderId = _userManager.GetUserId(User)!,
-            AudioFilePath = await SaveFileAsync(vm.AudioFile!, "audio")
-        };
+            var audioFileName = await SaveFileAsync(vm.AudioFile!, "audio");
+            savedFiles.Add((audioFileName, "audio"));
 
-        if (vm.CoverImage != null)
-            track.CoverImagePath = await SaveFileAsync(vm.CoverImage, "covers");
+            var track = new Track
+            {
+                Title = vm.Title,
+                Genre = vm.Genre,
+                Description = vm.Description,
+                UploaderId = _userManager.GetUserId(User)!,
+                AudioFilePath = audioFileName
+            };
 
-        _context.Tracks.Add(track);
-        await _context.SaveChangesAsync();
+            if (vm.CoverImage != null)
+            {
+                track.CoverImagePath = await SaveFileAsync(vm.CoverImage, "covers");
+                savedFiles.Add((track.CoverImagePath, "covers"));
+            }
 
-        TempData["Success"] = "Track uploaded.";
-        return RedirectToAction(nameof(Details), new { id = track.Id });
+            _context.Tracks.Add(track);
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Track uploaded.";
+            return RedirectToAction(nameof(Details), new { id = track.Id });
+        }
+        catch (Exception operationException)
+        {
+            CleanupFilesAfterFailure(savedFiles, operationException);
+            throw;
+        }
     }
 
     // UPDATE
@@ -214,23 +229,40 @@ public class TracksController : Controller
             return View(vm);
         }
 
-        track.Title = vm.Title;
-        track.Genre = vm.Genre;
-        track.Description = vm.Description;
+        var savedFiles = new List<(string FileName, string Folder)>();
+        var oldAudioFilePath = track.AudioFilePath;
+        var oldCoverImagePath = track.CoverImagePath;
+
+        try
+        {
+            track.Title = vm.Title;
+            track.Genre = vm.Genre;
+            track.Description = vm.Description;
+
+            if (vm.AudioFile != null)
+            {
+                track.AudioFilePath = await SaveFileAsync(vm.AudioFile, "audio");
+                savedFiles.Add((track.AudioFilePath, "audio"));
+            }
+
+            if (vm.CoverImage != null)
+            {
+                track.CoverImagePath = await SaveFileAsync(vm.CoverImage, "covers");
+                savedFiles.Add((track.CoverImagePath, "covers"));
+            }
+
+            await _context.SaveChangesAsync();
+        }
+        catch (Exception operationException)
+        {
+            CleanupFilesAfterFailure(savedFiles, operationException);
+            throw;
+        }
 
         if (vm.AudioFile != null)
-        {
-            DeleteFile(track.AudioFilePath, "audio");
-            track.AudioFilePath = await SaveFileAsync(vm.AudioFile, "audio");
-        }
-
+            DeleteFile(oldAudioFilePath, "audio");
         if (vm.CoverImage != null)
-        {
-            DeleteFile(track.CoverImagePath, "covers");
-            track.CoverImagePath = await SaveFileAsync(vm.CoverImage, "covers");
-        }
-
-        await _context.SaveChangesAsync();
+            DeleteFile(oldCoverImagePath, "covers");
 
         TempData["Success"] = "Track updated.";
         return RedirectToAction(nameof(Details), new { id = track.Id });
@@ -333,10 +365,37 @@ public class TracksController : Controller
         var fileName = $"{Guid.NewGuid():N}{Path.GetExtension(file.FileName).ToLowerInvariant()}";
         var fullPath = Path.Combine(folderPath, fileName);
 
-        using var stream = new FileStream(fullPath, FileMode.Create);
-        await file.CopyToAsync(stream);
+        try
+        {
+            await using var stream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await file.CopyToAsync(stream);
+            return fileName;
+        }
+        catch (Exception operationException)
+        {
+            CleanupFilesAfterFailure(new List<(string FileName, string Folder)> { (fileName, folder) }, operationException);
+            throw;
+        }
+    }
 
-        return fileName;
+    private void CleanupFilesAfterFailure(IEnumerable<(string FileName, string Folder)> files, Exception operationException)
+    {
+        var cleanupErrors = new List<Exception>();
+        foreach (var (fileName, folder) in files)
+        {
+            try
+            {
+                DeleteFile(fileName, folder);
+            }
+            catch (Exception cleanupException)
+            {
+                cleanupErrors.Add(cleanupException);
+            }
+        }
+
+        if (cleanupErrors.Count > 0)
+            throw new AggregateException("The upload operation failed and cleanup of new media was incomplete.",
+                new[] { operationException }.Concat(cleanupErrors));
     }
 
     private void DeleteFile(string? fileName, string folder)
