@@ -64,7 +64,10 @@ else
                                          })" />
                             </div>
                         </td>
-                        <td><audio controls preload="none" data-track-id="@pt.TrackId" src="@Url.Action("Audio", "Media", new { id = pt.TrackId })" style="max-width:220px"></audio></td>
+                        <td><audio controls preload="none" data-track-id="@pt.TrackId"
+                                   data-play-url="@Url.Action("RecordPlay", "Tracks", new { id = pt.TrackId })"
+                                   aria-label="Audio player for @pt.Track?.Title by @(pt.Track?.Uploader?.FullName ?? "Unknown artist")"
+                                   src="@Url.Action("Audio", "Media", new { id = pt.TrackId })" style="max-width:220px"></audio></td>
                         <td>
                             @if (isOwner)
                             {
@@ -112,17 +115,9 @@ else
 @section Scripts {
     <script src="~/js/likes.js" asp-append-version="true"></script>
     <script>
-        (() => {
-            // one play counted per track per page visit; "play" doesn't bubble, so listen in capture mode
-            const counted = new Set();
-            document.addEventListener('play', (e) => {
-                if (!(e.target instanceof HTMLAudioElement)) return;
-                const id = e.target.dataset.trackId;
-                if (id && !counted.has(id)) {
-                    counted.add(id);
-                    recordPlay(id);
-                }
-            }, true);
-        })();
+        document.addEventListener('play', (e) => {
+            if (!(e.target instanceof HTMLAudioElement)) return;
+            recordPlay(e.target.dataset.trackId, e.target.dataset.playUrl);
+        }, true);
     </script>
 }
