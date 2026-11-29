@@ -81,19 +81,34 @@ public class TracksController : Controller
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userId == null) return Challenge();
-        if (!await _context.Tracks.AnyAsync(t => t.Id == id)) return NotFound();
 
-        // ignore repeat plays of the same track by the same user within 30 seconds
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        // Lock this track row so simultaneous play requests for it run one at a time.
+        var trackFound = await _context.Tracks
+            .Where(t => t.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.PlayCount, t => t.PlayCount));
+
+        if (trackFound == 0) return NotFound();
+
         var recent = DateTime.UtcNow.AddSeconds(-30);
-        if (await _context.TrackPlays.AnyAsync(p => p.TrackId == id && p.UserId == userId && p.PlayedAt > recent))
+        var alreadyRecorded = await _context.TrackPlays.AnyAsync(
+            p => p.TrackId == id && p.UserId == userId && p.PlayedAt > recent);
+
+        if (alreadyRecorded)
+        {
+            await transaction.CommitAsync();
             return NoContent();
+        }
 
         _context.TrackPlays.Add(new TrackPlay { TrackId = id, UserId = userId });
         await _context.SaveChangesAsync();
 
-        await _context.Tracks.Where(t => t.Id == id)
+        await _context.Tracks
+            .Where(t => t.Id == id)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.PlayCount, t => t.PlayCount + 1));
 
+        await transaction.CommitAsync();
         return NoContent();
     }
 
