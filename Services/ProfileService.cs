@@ -52,6 +52,14 @@ public class ProfileService
     {
         var errors = new List<FieldError>();
 
+        if (input.Links is null)
+            return [new FieldError("Links", "The links list is required.")];
+        if (input.PublicFields is null)
+            return [new FieldError("PublicFields", "The public fields list is required.")];
+        if (string.IsNullOrWhiteSpace(input.FullName)
+            || input.FullName.Trim().Length is < 2 or > 100)
+            return [new FieldError("FullName", "Use 2 to 100 characters for your name.")];
+
         var college = Clean(input.College);
         if (college != null && !Colleges.Choices.Contains(college))
             errors.Add(new FieldError("College", "Choose a college from the list."));
@@ -83,6 +91,11 @@ public class ProfileService
             for (var i = 0; i < input.Links.Count; i++)
             {
                 var l = input.Links[i];
+                if (l == null)
+                {
+                    errors.Add(new FieldError($"Links[{i}]", "The link entry is required."));
+                    continue;
+                }
 
                 if (!Enum.TryParse<SocialPlatform>(l.Platform, true, out var platform)
                     || !Enum.IsDefined(platform) || platform == SocialPlatform.Website)
@@ -144,6 +157,36 @@ public class ProfileService
             return errors;
         }
 
+        var publicFields = ProfileField.FullName;
+        foreach (var name in input.PublicFields)
+        {
+            if (!Enum.TryParse<ProfileField>(name, true, out var field)
+                || !Enum.IsDefined(field)
+                || field == ProfileField.None)
+            {
+                errors.Add(new FieldError("PublicFields", "One or more selected public fields are invalid."));
+                continue;
+            }
+
+            publicFields |= field;
+        }
+        if (errors.Count > 0) return errors;
+
+        var phone = Clean(input.PhoneNumber);
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
+        if (phone != user.PhoneNumber)
+        {
+            var result = await _users.SetPhoneNumberAsync(user, phone);
+            if (!result.Succeeded)
+            {
+                await transaction.RollbackAsync();
+                return result.Errors
+                    .Select(e => new FieldError("PhoneNumber", e.Description))
+                    .ToList();
+            }
+        }
+
         user.FullName = input.FullName.Trim();
         user.College = college;
         user.Program = Clean(input.Program);
@@ -152,27 +195,12 @@ public class ProfileService
         user.Location = Clean(input.Location);
         user.Website = website;
         user.Pronouns = Clean(input.Pronouns);
-
-        // Full name is always public. Email, phone and security data are not in ProfileField at all.
-        var pub = ProfileField.FullName;
-        foreach (var name in input.PublicFields)
-        {
-            if (Enum.IsDefined(typeof(ProfileField), name))
-                pub |= (ProfileField)Enum.Parse(typeof(ProfileField), name);
-        }
-        user.PublicFields = pub;
+        user.PublicFields = publicFields;
 
         _db.UserSocialLinks.RemoveRange(user.SocialLinks.ToList());
         _db.UserSocialLinks.AddRange(links);
         await _db.SaveChangesAsync();
-
-        var phone = Clean(input.PhoneNumber);
-        if (phone != user.PhoneNumber)
-        {
-            var result = await _users.SetPhoneNumberAsync(user, phone);
-            if (!result.Succeeded)
-                errors.Add(new FieldError("PhoneNumber", string.Join(" ", result.Errors.Select(e => e.Description))));
-        }
+        await transaction.CommitAsync();
 
         return errors;
     }
