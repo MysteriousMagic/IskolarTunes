@@ -300,7 +300,9 @@ public class ExternalLoginModel : PageModel
                         return RedirectToPage("./RegisterConfirmation", new { Email = verifiedEmail });
 
                     await _signInManager.SignInAsync(user, isPersistent: false, info.LoginProvider);
-                    return isArtist ? RedirectToPage("./ArtistPending") : LocalRedirect(returnUrl);
+                    return isArtist
+                        ? RedirectToPage("./ArtistPending")
+                        : LocalRedirect(returnUrl ?? Url.Content("~/")!);
                 }
 
                 await transaction.RollbackAsync();
