@@ -1,53 +1,14 @@
 @model IskolarTunes.ViewModels.TrackFormViewModel
 @{
-    ViewData["Title"] = "Upload track";
+    ViewData["Title"] = "Upload a track";
 }
 
-<h1 class="h3">Upload track</h1>
-@if (ViewData["DraftOnly"] is true)
-{
-    <div class="alert alert-info" role="status">Your artist application is pending. Uploads are saved as drafts and cannot be published yet.</div>
-}
-
-<div class="row">
-    <div class="col-md-6">
-        <form asp-action="Create" method="post" enctype="multipart/form-data">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-            <div class="mb-3">
-                <label asp-for="Title" class="form-label"></label>
-                <input asp-for="Title" class="form-control" />
-                <span asp-validation-for="Title" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="Genre" class="form-label"></label>
-                <input asp-for="Genre" class="form-control" />
-                <span asp-validation-for="Genre" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="Description" class="form-label"></label>
-                <textarea asp-for="Description" class="form-control" rows="3"></textarea>
-                <span asp-validation-for="Description" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="AudioFile" class="form-label"></label>
-                <input asp-for="AudioFile" type="file" class="form-control" accept=".mp3,.wav,.ogg,.m4a" />
-                <span asp-validation-for="AudioFile" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="CoverImage" class="form-label"></label>
-                <input asp-for="CoverImage" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
-                <span asp-validation-for="CoverImage" class="text-danger"></span>
-            </div>
-
-            <button type="submit" class="btn btn-primary">Upload</button>
-            <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
-        </form>
-    </div>
+<div class="it-page-head">
+    <h1>Upload a track</h1>
+    <p>Share original music. Public tracks appear in Browse and Search right away.</p>
 </div>
+<partial name="_UploadForm" model="Model" />
 
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
+    <script src="~/js/upload-form.js" asp-append-version="true"></script>
 }

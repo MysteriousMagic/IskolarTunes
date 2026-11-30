@@ -3,57 +3,19 @@
     ViewData["Title"] = "Edit track";
 }
 
-<h1 class="h3">Edit track</h1>
-
-<div class="row">
-    <div class="col-md-6">
-        <form asp-action="Edit" method="post" enctype="multipart/form-data">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <input type="hidden" asp-for="Id" />
-
-            <div class="mb-3">
-                <label asp-for="Title" class="form-label"></label>
-                <input asp-for="Title" class="form-control" />
-                <span asp-validation-for="Title" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="Genre" class="form-label"></label>
-                <input asp-for="Genre" class="form-control" />
-                <span asp-validation-for="Genre" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="Description" class="form-label"></label>
-                <textarea asp-for="Description" class="form-control" rows="3"></textarea>
-                <span asp-validation-for="Description" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="AudioFile" class="form-label">Replace audio file (optional)</label>
-                @if (!string.IsNullOrEmpty(Model.ExistingAudioPath))
-                {
-                    <audio controls src="@Url.Action("Audio", "Media", new { id = Model.Id })" class="w-100 mb-2"></audio>
-                }
-                <input asp-for="AudioFile" type="file" class="form-control" accept=".mp3,.wav,.ogg,.m4a" />
-                <span asp-validation-for="AudioFile" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="CoverImage" class="form-label">Replace cover image (optional)</label>
-                @if (!string.IsNullOrEmpty(Model.ExistingCoverPath))
-                {
-                    <div class="mb-2"><img src="@Url.Action("Cover", "Media", new { id = Model.Id })" alt="Cover" width="96" style="border-radius:6px" /></div>
-                }
-                <input asp-for="CoverImage" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
-                <span asp-validation-for="CoverImage" class="text-danger"></span>
-            </div>
-
-            <button type="submit" class="btn btn-primary">Save changes</button>
-            <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
-        </form>
-    </div>
+<div class="it-page-head">
+    <h1>Edit track</h1>
 </div>
+@if (TempData["UploadSuccess"] is string uploadSuccess)
+{
+    <div class="alert alert-success it-upload-success" role="status">
+        <span>@uploadSuccess</span>
+        <a asp-controller="Tracks" asp-action="Index">View new releases</a>
+        <a asp-action="Create">Upload another</a>
+    </div>
+}
+<partial name="_UploadForm" model="Model" />
 
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
+    <script src="~/js/upload-form.js" asp-append-version="true"></script>
 }

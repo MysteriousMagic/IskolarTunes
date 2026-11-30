@@ -1,0 +1,231 @@
+.it-upload-field[hidden],
+.it-upload-limit[hidden],
+.it-upload-progress[hidden] {
+    display: none;
+}
+
+.it-upload-form {
+    display: grid;
+    gap: 18px;
+    max-width: 920px;
+    margin: 0 auto;
+}
+
+.it-upload-card {
+    padding: 22px;
+    border: 1px solid var(--it-ln);
+    border-radius: 20px;
+    background: var(--it-sf);
+}
+
+.it-upload-card h2 {
+    margin: 0 0 18px;
+    font-size: 19px;
+}
+
+.it-upload-card-heading,
+.it-upload-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.it-upload-card-heading h2 {
+    margin-bottom: 12px;
+}
+
+.it-upload-count,
+.it-upload-hint,
+.it-upload-file-meta {
+    color: var(--it-mu);
+    font-size: 13px;
+}
+
+.it-upload-dropzone {
+    display: flex;
+    min-height: 126px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 18px;
+    border: 2px dashed var(--it-ln);
+    border-radius: 16px;
+    color: var(--it-tx);
+    cursor: pointer;
+    text-align: center;
+}
+
+.it-upload-dropzone:focus-visible,
+.it-upload-dropzone.is-dragging {
+    border-color: var(--it-ac);
+    outline: 2px solid var(--it-ac);
+    outline-offset: 2px;
+}
+
+.it-upload-dropzone input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+.it-upload-dropzone-title {
+    font-weight: 700;
+}
+
+.it-upload-dropzone-button {
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--it-hl);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.it-upload-file-meta {
+    margin: 10px 0 4px;
+}
+
+.it-upload-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.it-upload-field {
+    display: grid;
+    align-content: start;
+    gap: 7px;
+}
+
+.it-upload-field label,
+.it-upload-label {
+    color: var(--it-mu);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.it-upload-field input:not([type="checkbox"]):not([type="radio"]),
+.it-upload-field select,
+.it-upload-field textarea,
+.it-upload-field input[type="file"] {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--it-ln);
+    border-radius: 12px;
+    background: var(--it-hl);
+    color: var(--it-tx);
+}
+
+.it-upload-field textarea {
+    resize: vertical;
+}
+
+.it-upload-span {
+    grid-column: 1 / -1;
+}
+
+.it-upload-chips,
+.it-upload-genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.it-upload-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 7px 12px;
+    border: 1px solid var(--it-ln);
+    border-radius: 999px;
+    background: var(--it-hl);
+    color: var(--it-tx);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.it-upload-chip:has(input:checked) {
+    border-color: var(--it-ac);
+    box-shadow: inset 0 0 0 1px var(--it-ac);
+}
+
+.it-upload-chip input {
+    accent-color: var(--it-ac);
+}
+
+.it-upload-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--it-tx) !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+}
+
+.it-upload-check input {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    accent-color: var(--it-ac);
+}
+
+.it-upload-cover-preview {
+    border-radius: 12px;
+    object-fit: cover;
+}
+
+.it-upload-errors {
+    margin: 0;
+}
+
+.it-upload-errors li + li {
+    margin-top: 4px;
+}
+
+.it-upload-limit {
+    margin: 12px 0 0;
+    color: var(--bs-danger-text-emphasis);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.it-upload-actions {
+    justify-content: flex-start;
+    padding-bottom: 20px;
+}
+
+.it-upload-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--it-mu);
+    font-size: 13px;
+}
+
+.it-upload-progress progress {
+    width: 100px;
+}
+
+@media (max-width: 640px) {
+    .it-upload-card {
+        padding: 17px;
+    }
+
+    .it-upload-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .it-upload-span {
+        grid-column: auto;
+    }
+}

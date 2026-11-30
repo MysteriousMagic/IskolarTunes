@@ -17,8 +17,13 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using IskolarTunes.Services;
 using Microsoft.AspNetCore.Identity.UI.Services;
+using Microsoft.AspNetCore.Http.Features;
 
 var builder = WebApplication.CreateBuilder(args);
+var maxAudioUploadBytes = builder.Configuration.GetValue<long?>("Uploads:MaxBytes") ?? 30 * 1024 * 1024;
+var maxUploadRequestBytes = checked(maxAudioUploadBytes + 3 * 1024 * 1024 + 1024 * 1024);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = maxUploadRequestBytes);
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = maxUploadRequestBytes);
 
 Task HandleExternalAuthenticationFailure(RemoteFailureContext context)
 {
@@ -190,6 +195,7 @@ builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<DedicationService>();
 builder.Services.AddScoped<TrackMetadataService>();
+builder.Services.AddScoped<TrackUploadService>();
 builder.Services.AddScoped<ArtistAccountService>();
 builder.Services.AddScoped<DatabaseSeeder>();
 builder.Services.AddScoped<IAuthorizationHandler, ApprovedArtistHandler>();

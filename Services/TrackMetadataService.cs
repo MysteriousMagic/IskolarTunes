@@ -38,26 +38,36 @@ public class TrackMetadataService
         if (existingGenreIds.Count != genreIds.Length)
             return TrackGenreUpdateResult.Fail("One or more selected genres are unavailable.");
 
-        if (track.Id != 0)
+        var existingLinks = track.Id == 0
+            ? track.TrackGenres.ToList()
+            : await _db.TrackGenres.Where(link => link.TrackId == track.Id).ToListAsync();
+        var selectedIds = selections.Select(selection => selection.GenreId).ToHashSet();
+
+        foreach (var existingLink in existingLinks)
         {
-            var existingLinks = await _db.TrackGenres
-                .Where(link => link.TrackId == track.Id)
-                .ToListAsync();
-            _db.TrackGenres.RemoveRange(existingLinks);
+            if (!selectedIds.Contains(existingLink.GenreId))
+                _db.TrackGenres.Remove(existingLink);
         }
 
-        track.TrackGenres.Clear();
         foreach (var selection in selections)
         {
             var customName = string.IsNullOrWhiteSpace(selection.CustomName)
                 ? null
                 : selection.CustomName.Trim();
-            track.TrackGenres.Add(new TrackGenre
+            var existingLink = existingLinks.FirstOrDefault(link => link.GenreId == selection.GenreId);
+            if (existingLink == null)
             {
-                Track = track,
-                GenreId = selection.GenreId,
-                CustomName = customName
-            });
+                track.TrackGenres.Add(new TrackGenre
+                {
+                    Track = track,
+                    GenreId = selection.GenreId,
+                    CustomName = customName
+                });
+            }
+            else
+            {
+                existingLink.CustomName = customName;
+            }
         }
 
         return TrackGenreUpdateResult.Success();

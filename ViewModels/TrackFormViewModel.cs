@@ -1,26 +1,29 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using IskolarTunes.Models;
 
 namespace IskolarTunes.ViewModels;
 
 public class TrackFormViewModel
 {
     public int Id { get; set; }
-
-    [Required, StringLength(150)]
     public string Title { get; set; } = string.Empty;
-
-    [StringLength(100)]
     public string? Genre { get; set; }
-
-    [StringLength(500)]
     public string? Description { get; set; }
-
-    [Display(Name = "Audio file (mp3, wav, ogg, m4a)")]
+    public string? FeaturedArtists { get; set; }
+    public string? ReleaseTitle { get; set; }
+    public ReleaseType ReleaseType { get; set; } = ReleaseType.Single;
+    public string? CustomReleaseType { get; set; }
+    public string College { get; set; } = "CCIS";
+    public TrackVisibility Visibility { get; set; } = TrackVisibility.Public;
+    public bool IsExplicit { get; set; }
+    public bool RightsConfirmed { get; set; }
+    public List<int> GenreIds { get; set; } = [];
+    public string? CustomGenreName { get; set; }
+    public List<TrackGenreOptionViewModel> AvailableGenres { get; set; } = [];
+    public List<string> UploadErrors { get; set; } = [];
     public IFormFile? AudioFile { get; set; }
-
-    [Display(Name = "Cover image (optional)")]
     public IFormFile? CoverImage { get; set; }
-
     public string? ExistingAudioPath { get; set; }
     public string? ExistingCoverPath { get; set; }
+    public int ExistingDurationSeconds { get; set; }
+    public string? ExistingFileFormat { get; set; }
 }

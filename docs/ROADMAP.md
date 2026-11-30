@@ -1,7 +1,7 @@
 # IskolarTunes Build Roadmap and Working Agreement
 
 Shared document for **Claude** (planning and review, in chat) and **GitHub Copilot** (implementation, in Visual Studio).
-Snapshot of `develop` taken **2026-11-29**, updated **2026-11-30**. Keep this file up to date: tick a branch when it is merged.
+Snapshot of `develop` at `ee15634`, verified **2026-11-30**. Keep this file up to date: tick a branch when its spec is complete on `develop`.
 
 ---
 
@@ -56,28 +56,32 @@ Rules for wording:
 ## 4. Current state of `develop`
 
 ### Already built
-- **Accounts:** scaffolded Identity pages in `Areas/Identity/Pages/Account` (register, login, two-factor, recovery codes, forgot and reset password, email confirmation), lockout (5 tries, 15 minutes), rate limiting on auth pages, login alert emails (`LoginAlertService`), SMTP email sender.
-- **Tracks:** upload, edit and delete by any signed-in user (`TracksController`), audio and cover served through `MediaController` (`media/audio/{id}`, `media/cover/{id}`), search box on `Tracks/Index`, likes (`TrackLike`, `ToggleLike`), play records (`TrackPlay`, `RecordPlay`, `Track.PlayCount`), Trending page and "Trending this week" on Home.
+- **Accounts:** scaffolded Identity pages in `Areas/Identity/Pages/Account` (register, login, two-factor, recovery codes, forgot and reset password, email confirmation), lockout (5 tries, 15 minutes), rate limiting on auth pages, login alert emails (`LoginAlertService`), SMTP email sender, and Listener/Artist/Admin roles.
+- **Artist accounts:** artist sign-in and registration, pending review, `ArtistProfile`, artist policies, and admin approval/rejection. Registration collects full name, stage name, college or department (including None/Other and a conditional custom-department field), and rights confirmation. The Studio and artist settings are not built yet.
+- **Track metadata foundation:** `Genre`, `TrackGenre`, `Release`, track visibility and metadata columns, genre seeding/backfill, and `TrackQueries.PublicTracks()` (Public tracks from approved artists). The multi-genre create/edit form is implemented on `feature/upload-form-v2` (not yet merged); the legacy `Track.Genre` remains for existing catalogue consumers until they are updated.
+- **Tracks:** current upload, edit and delete actions in `TracksController`, audio and cover served through `MediaController` (`media/audio/{id}`, `media/cover/{id}`), search box on `Tracks/Index`, likes (`TrackLike`, `ToggleLike`), play records (`TrackPlay`, `RecordPlay`, `Track.PlayCount`), Trending page and "Trending this week" on Home.
 - **Playlists:** create, edit, delete, add and remove tracks (`PlaylistsController`).
 - **Home:** spotlight hero, college chips, genre tiles, song shelf, trending, shuffle/queue/repeat code in `wwwroot/js/site.js`.
 - **Artist page:** `/artists/{id}` (`id` is the user id string).
-- **Settings:** `/settings` page replacing the old Identity Manage pages (those now redirect), a settings catalog (`Services/SettingsCatalog.cs`), `UserSettingsService`, profile fields and social links (`ProfileService`, `SocialLinkRules`), change password, sign out everywhere, export data, delete account, Filipino strings for the Settings page (`settings-i18n.js`).
+- **Admin console:** pending artist review and track/dedication reports; content reporting is available from Settings > About > Copyright and takedown.
+- **Seed data:** startup ensures roles and 44 genres; configured admin setup and Development-only demo artists, tracks, audio, listener and dedications are implemented. Notifications are not seeded because their model is not implemented.
+- **External sign-in:** Google, GitHub and optional Microsoft authentication are configured only when credentials exist. Google and GitHub appear in listener and artist flows; Microsoft's button remains hidden. Provider credentials stay outside source control.
+- **Settings:** `/settings` page replacing the old Identity Manage pages (those now redirect), a settings catalog (`Services/SettingsCatalog.cs`), `UserSettingsService`, profile fields and social links (`ProfileService`, `SocialLinkRules`), change password, linked-account management, sign out everywhere, export data, delete account, Filipino strings for the Settings page (`settings-i18n.js`).
 - **Security:** global anti-forgery validation, security headers and a Content-Security-Policy in `Program.cs`.
-- **Dedications** (done 2026-11-30): `Dedication`/`DedicationReport` models, `DedicationService`, `DedicationsController`, the wall on Home, composer and reader dialogs, rate limiting, link/word filtering. Built against today's schema (no `Visibility` yet), so "must be Public" is `// TODO(decision)` until `track-metadata` lands.
+- **Dedications** (done 2026-11-30): `Dedication`/`DedicationReport` models, `DedicationService`, `DedicationsController`, the wall on Home, composer and reader dialogs, rate limiting, link/word filtering, and Public/approved-artist checks for compose, display and creation. `allowded` gating and recipient notifications remain future work.
 - **UI polish, part 1** (done 2026-11-30): fixed AJAX calls silently "succeeding" after session expiry (`session.js` + `redirect: 'manual'` in `likes.js`, `settings.js`, `dedications.js`), added a "Skip to main content" link to all three layouts, restyled the Tracks/Playlists Delete confirmation pages to match the app's own look.
 
-### Not built yet (this is the work in section 7)
-- Artist and Admin roles (`AddRoles` is registered but nothing uses roles yet), artist approval, Studio, admin console, reports.
-- Genres table, release types, track visibility, explicit flag, college on tracks, rights confirmation.
-- Library page, folders, follows, notifications, listener profile page, search results page, collections page, catalogues page.
-- Player that keeps playing while the user navigates (no partial navigation yet), journey player, player panel.
-- External sign-in for Google, Microsoft, and GitHub; each provider still requires credentials configured outside source control. Seed data and automated tests are also present.
-- Two settings are still "Coming soon": `actv` (Share listening activity) and `expl` (Allow explicit content).
-- The full responsive/accessibility pass (`feature/ui-polish`, section 8) — deferred until the pages it covers exist.
+**Configured local database, checked 2026-11-30:** migrations through `20261130083542_AddAdminConsole` are applied; `20261130104520_ExpandUserCollegeDepartment` is Pending. This is the configured local database only; do not assume another environment has the same migration state. No migration was applied during this roadmap update.
 
-### 16 `fix/*` branches exist
-`account-deletion`, `client-reliability`, `csp-font-loading`, `deployment-configuration`, `identity-lockout`, `identity-rate-limiting`, `like-concurrency`, `play-count-integrity`, `playlist-concurrency`, `profile-save-validation`, `track-media-lifecycle`, `upload-failure-cleanup`, `upload-validation`.
-Whether each one is merged is **not known**. Check before touching the same area (section 6).
+### Not built yet (remaining work in section 7)
+- Artist Studio and artist settings.
+- Library page and folders, follows, notifications, listener profile page, search results page, collections page and catalogues page.
+- Persistent player/partial navigation, journey player and player panel.
+- Explicit-content behavior and listening-activity behavior (the `expl` and `actv` settings remain "Coming soon").
+- Full responsive/accessibility pass, automated tests, and final release walkthrough. No automated test project currently exists in the repository.
+
+### Remote branch state
+The 13 remote `fix/*` branches listed in section 6 are all merged into `develop` at this snapshot; there are no unmerged remote branches. Recheck before starting a branch because this state can change.
 
 ---
 
@@ -87,7 +91,7 @@ Whether each one is merged is **not known**. Check before touching the same area
 - Namespaces `IskolarTunes.*`. `GlobalUsings.cs` has `global using IskolarTunes.Models;`.
 - Folders: `Controllers`, `Data` (`ApplicationDbContext`, `Migrations`), `Models`, `ViewModels`, `Services`, `Views/<Controller>`, `Views/Shared`, `Areas/Identity/Pages/Account`, `wwwroot/css`, `wwwroot/js`.
 - Keep controllers thin: business rules go in a service in `Services/`, registered with `AddScoped` in `Program.cs`. One view model per page in `ViewModels/`. One partial view (`_Name.cshtml`) per repeated UI block.
-- Match existing entity style: int identity keys (users use string), owner columns named `OwnerId` / `UploaderId` / `UserId`, timestamps named `...At` (`UploadedAt`, `LikedAt`, `PlayedAt`, `CreatedAt`). Existing entities: `Track`, `Playlist`, `PlaylistTrack`, `TrackLike`, `TrackPlay`, `UserSetting`, `UserSocialLink`, `ApplicationUser`, `Dedication`, `DedicationReport`.
+- Match existing entity style: int identity keys (users use string), owner columns named `OwnerId` / `UploaderId` / `UserId`, timestamps named `...At` (`UploadedAt`, `LikedAt`, `PlayedAt`, `CreatedAt`). Existing entities include `Track`, `Playlist`, `PlaylistTrack`, `TrackLike`, `TrackPlay`, `Genre`, `TrackGenre`, `Release`, `ArtistProfile`, `TakedownReport`, `UserSetting`, `UserSocialLink`, `ApplicationUser`, `Dedication`, and `DedicationReport`.
 - Store all dates in UTC (`DateTime.UtcNow`). Show them in Asia/Manila time through one helper (`TimeHelper.ToManila`, and `TimeHelper.Ago` for "5m", "2h", "1d"). Create the helper in the first branch that needs it.
 - List pages return at most 60 items per request. Counts read "1 song" / "n songs".
 
@@ -97,7 +101,7 @@ Whether each one is merged is **not known**. Check before touching the same area
 - Razor encodes output by default. **Never use `Html.Raw` on user text** (names, dedications, titles).
 - AJAX actions return one JSON shape: `{ ok: true|false, message: "...", data: {...} }` with the correct HTTP status.
 - Validate on the server first (DataAnnotations plus service checks). JavaScript only improves the experience.
-- **Content-Security-Policy** in `Program.cs` allows scripts from `'self'` (inline allowed), styles from `'self'` and Google Fonts, images from `'self'` and `data:`, media from `'self'`, forms to `'self'`. Do not add CDN scripts or remote images. If a branch truly needs a new source, change the policy in that branch only and say so in the PR.
+- **Content-Security-Policy** in `Program.cs` allows scripts from `'self'` (inline allowed), styles from `'self'` and Google Fonts, images from `'self'` and `data:`, media from `'self'`, and form actions to `'self'`, `https://accounts.google.com`, and `https://github.com` for OAuth redirects. Do not add CDN scripts or remote images. If a branch truly needs a new source, change the policy in that branch only and say so in the PR.
 - Secrets never go in code or `appsettings.json`: use user-secrets (connection string `DefaultConnection`, `Smtp`, OAuth keys, admin password). See `README.md`.
 - **AJAX session expiry:** every authenticated `fetch()` must pass `{ redirect: 'manual' }` and check `window.itCheckSessionExpired(res)` first (see `wwwroot/js/session.js`, added in `feature/ui-polish-1`). Without this, an expired session looks like a successful request.
 
@@ -141,23 +145,23 @@ git switch -c feature/<name>
 | Settings and profile | `profile-save-validation` |
 | CSP, fonts, deployment | `csp-font-loading`, `deployment-configuration` |
 
-Suggested merge order: A (foundation) then B (artist side) then C (listener side) then D and E. Within a group, follow the "Depends on" column.
+The A. Foundation branches are already merged; follow the remaining dependency-aware sequence in section 7. Before starting any branch, recheck remote branches and merge any unmerged same-area fixes first.
 
 ---
 
 ## 7. Roadmap overview
 
-Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if time runs short.
+Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if time runs short. `[~]` means the branch foundation is merged but its spec still has an identified follow-up; finish that work in the named downstream branch rather than recreating the branch.
 
 | Done | Branch | Pri. | Depends on |
 |---|---|---|---|
-| [ ] | **`feature/track-metadata`** (next) | Must | none |
-| [ ] | `feature/artist-accounts` | Must | track-metadata |
-| [ ] | `feature/admin-console` | Must | artist-accounts |
-| [ ] | `feature/seed-data` | Must | track-metadata, artist-accounts |
-| [ ] | `feature/external-login` | Should | none |
+| [~] | `feature/track-metadata` (foundation merged; downstream consumers remain) | Must | none |
+| [x] | `feature/artist-accounts` | Must | track-metadata |
+| [~] | `feature/admin-console` (success alert differs from specified toast) | Must | artist-accounts |
+| [x] | `feature/seed-data` | Must | track-metadata, artist-accounts |
+| [x] | `feature/external-login` | Should | none |
 | [ ] | `feature/artist-studio` | Must | artist-accounts, track-metadata |
-| [ ] | `feature/upload-form-v2` | Must | track-metadata, artist-accounts |
+| [x] | `feature/upload-form-v2` (implemented on branch; not yet merged) | Must | track-metadata, artist-accounts |
 | [ ] | `feature/artist-settings` | Should | artist-studio |
 | [ ] | `feature/persistent-player` | Must | none |
 | [ ] | `feature/library` | Must | none (folders included) |
@@ -169,12 +173,14 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [x] | `feature/dedications` | Should | track-metadata (artist setting check later) |
 | [ ] | `feature/notifications` | Should | follows, dedications |
 | [ ] | `feature/listener-profile` | Should | follows |
-| [ ] | `feature/explicit-content` | Should | track-metadata |
+| [ ] | `feature/explicit-content` | Should | track-metadata, upload-form-v2 |
 | [ ] | `feature/listening-activity` | Could | persistent-player |
 | [x] | `feature/ui-polish-1` (scoped) | Should | none |
 | [ ] | `feature/ui-polish` (full) | Should | all features |
 | [ ] | `feature/tests` | Should | all features |
 | [ ] | `release/final` | Must | everything |
+
+**Recommended next sequence from this snapshot:** finish and merge `feature/upload-form-v2`, then build `feature/artist-studio`, followed by `feature/artist-settings`. Listener foundations (`persistent-player`, `library`, `search-results`, and `collections`) can proceed independently once their listed dependencies are met. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `follows` before `notifications` and `listener-profile`; `notifications` after both `follows` and `dedications`; `listening-activity` after `persistent-player` (and reuse Recents if `collections` is already built). Do `ui-polish`, `tests`, and `release/final` after feature work.
 
 ---
 
@@ -187,18 +193,20 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 #### `feature/track-metadata`
 **Goal:** store the catalogue data the FSD needs so Browse, Search, Catalogues and the upload form can work. **FSD:** SCR-07, SCR-10. **Guide:** section 3.
 
+**Status:** Foundation merged into `develop` (2026-11-30); migration `20261130071719_AddTrackMetadata` is applied to the configured local database. The create/edit form now uses `TrackGenre` and the five-genre service on `feature/upload-form-v2` (not yet merged). Existing catalogue consumers still use legacy `Track.Genre`; update them before retiring that field.
+
 **Data**
 - `Genre` (Id, Name unique). The 44 names are in FSD Appendix B.
 - `TrackGenre` (TrackId, GenreId, CustomName), composite key. Maximum **5 genres per track**, enforced in the service, not only in the form. `CustomName` holds the typed text when the genre is "Others".
 - `Release` (Id, OwnerId, Title max 80, ReleaseType, CustomTypeName max 40, Year, CreatedAt). `ReleaseType` enum has 14 values: Single, EP, Album, Mixtape, Compilation, LiveAlbum, Remix, SoundtrackScore, Demo, Cover, Instrumental, Karaoke, SpokenWord, Others.
 - New columns on `Track`: `ReleaseId?`, `FeaturedArtists` (80), `College` (CCIS, CAL, CE, COC, Other), `Visibility` (Public = 0, Unlisted = 1, Draft = 2), `IsExplicit`, `DurationSeconds`, `FileFormat`, `OriginalFileName`, `RightsConfirmed`, `RightsConfirmedAt`, `FirstPublishedAt?`.
-- Keep the old `Track.Genre` string until it is copied into `TrackGenre`, then stop using it.
+- Keep the old `Track.Genre` string for compatibility until all existing consumers have migrated to `TrackGenre`.
 - Existing tracks must keep working: `Visibility = Public`, `College` copied from the uploader (else "Other"), `FirstPublishedAt = UploadedAt`.
 - Indexes on Tracks: (Visibility, UploadedAt desc), (College), (UploaderId), (PlayCount desc).
-- **Follow-up:** once `Visibility` exists, tighten `DedicationService.GetComposeOptionsAsync`, `GetWallAsync` and `CreateAsync` to require `Visibility == Public` (currently `// TODO(decision)`).
+- **Follow-up completed:** `DedicationService.GetComposeOptionsAsync`, `GetWallAsync`, details and `CreateAsync` now require a Public track from an Approved artist.
 
 **Code**
-- One helper (for example `PublicTracks()` on the DbContext or a `TrackQueryService`) that every listener-facing query uses, so no query forgets `Visibility == Public`. Later it also checks the artist is approved.
+- `Data/TrackQueries.cs` provides `PublicTracks()`, which checks both `Visibility == Public` and an Approved artist profile. Use it for listener-facing queries; any query that cannot compose the helper must enforce both predicates.
 
 **Done when**
 - The migration applies on a database that already has tracks, with no data lost.
@@ -207,16 +215,18 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 #### `feature/artist-accounts`
 **Goal:** artists exist as a separate role and need admin approval before publishing. **FSD:** SCR-12, section 2.2. **Guide:** PG-13, section 2.5.
 
+**Status:** Implemented and merged into `develop` (2026-11-30); the `AddArtistAccounts` migration is applied to the configured local database. The registration flow includes full name, stage name, college or department with None/Other and a conditional custom-department field, required rights confirmation, and Pending review. `ExpandUserCollegeDepartment` remains Pending in that database.
+
 **Data and roles**
-- Roles: `Listener`, `Artist`, `Admin`. Every new account gets `Listener` (change the existing Register page).
-- `ArtistProfile` (Id, UserId unique, StageName max 60 unique and case-insensitive, Status, IsVerified, CreatedAt). `Status` enum: Pending = 0, Approved = 1, Rejected = 2, Deactivated = 3. `// TODO(decision)`: reuse `ApplicationUser.Bio` (300) and `UserSocialLink` instead of new bio and link columns.
+- Roles: `Listener`, `Artist`, `Admin`. New listener accounts get `Listener`; artist registration creates an account with both `Listener` and `Artist` roles.
+- `ArtistProfile` (Id, UserId unique, StageName max 60 unique and case-insensitive, Status, IsVerified, CreatedAt). `Status` enum: Pending = 0, Approved = 1, Rejected = 2, Deactivated = 3. Reuse `ApplicationUser.Bio` and `UserSocialLink` instead of new bio and link columns.
 - **Backfill:** every user who already has tracks becomes `Artist` with an `Approved` profile (StageName = `FullName`, add a suffix if it clashes), so existing uploads keep working.
 - Policies in `Program.cs`: `AnyArtist` (role Artist) and `ApprovedArtist` (role Artist and profile Approved).
 
 **Pages** (in `Areas/Identity/Pages/Account`, same card layout as the listener pages)
 - `ArtistLogin`, `ArtistRegister`, `ArtistPending`, plus `Artists/Become` for a signed-in listener (no credentials asked again).
 - Brand line "IskolarTunes Studio" with the label "FOR ARTISTS". Tabs "SIGN IN" and "NEW ARTIST".
-- New artist form: Stage name, Email, Password, Confirm password, College (CCIS, CAL, CE, COC, Other), checkbox "I only upload original music that I own the rights to." (required). Button "Create artist account". Note: "New artist accounts are reviewed by an admin before you can publish."
+- New artist form: Stage name, Full name, Email, Password, Confirm password, College or department (CCIS, CAL, CE, COC, None, Other); selecting Other reveals "Specify your college or department". Required checkbox "I only upload original music that I own the rights to." Button "Create artist account". Note: "New artist accounts are reviewed by an admin before you can publish."
 - Pending page: heading "Your artist account is pending review", text "An admin will check your account before you can publish tracks. You can explore the Studio in the meantime.", primary button "Open Artist Studio".
 - Link on the artist sign-in: "Not an artist? Listener log-in". The listener pages already link to artist sign-in per FSD FS-AUTH-04 and FS-AUTH-05 ("Are you an existing artist? Log in here", "Are you a new artist? Create an account here").
 
@@ -232,9 +242,11 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 #### `feature/admin-console`
 **Goal:** the minimum admin area required to run the app. **FSD:** OI-14. **Guide:** PG-16.
 
+**Status:** Core moderation is implemented and merged into `develop` (2026-11-30); migration `AddAdminConsole` is applied to the configured local database. Admin views cover pending artist review and both track-takedown and dedication reports; Settings > About includes the track report form. The success feedback is currently an in-page status alert, while this spec says toast; verify the FSD requirement and close the presentation gap during `feature/ui-polish`.
+
 **Data**
 - `TakedownReport` (Id, ReporterUserId, TrackId, Reason, Status Open/ActionTaken/Dismissed, CreatedAt).
-- `DedicationReport` already exists (from `feature/dedications`). Wire the admin reports page to it.
+- `DedicationReport` already exists (from `feature/dedications`) and is included in the admin reports page.
 
 **Routes** (all `[Authorize(Roles = "Admin")]`): `GET /admin/artists`, `GET /admin/reports`, `POST /admin/approve`, `POST /admin/reject` (with a short reason), `POST /admin/resolvereport`.
 - Pending artists table: stage name, email, college, created date, buttons "Approve" and "Reject". Approve sets `Approved`.
@@ -247,6 +259,8 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 
 #### `feature/seed-data`
 **Goal:** a repeatable database for demos and for the admin account. **Guide:** section 3.5.
+
+**Status:** Implemented and merged into `develop` (2026-11-30); README setup instructions describe the secret-backed admin configuration and Development-only synthetic fixtures.
 - Idempotent: check for existing rows before inserting. Roles and the 44 genres run in every environment. Sample content runs only in Development.
 - Admin user from the `App:AdminEmail` setting with role Admin and Listener. The **password comes from user-secrets** (for example `Seed:AdminPassword`). If it is missing, skip creating the admin and log a warning. Never hard-code a password.
 - Development sample data: 3 approved sample artists (CCIS, CAL, CE), 5 sample tracks with original or royalty-free audio, and a few dedications for a demo user. Seed sample notifications after `feature/notifications` adds its data model.
@@ -254,6 +268,8 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 
 #### `feature/external-login`
 **Goal:** Google, Microsoft, and GitHub external sign-in. **FSD:** FS-AUTH-06, US-014 (Should), with GitHub added by request.
+
+**Status:** Implemented and merged into `develop` (2026-11-30). Google and GitHub flows are enabled when configured; Microsoft remains optionally configured with its button hidden. Credentials stay in User Secrets or deployment secrets.
 - Register each provider only when both client credentials exist in configuration; keep all credentials in User Secrets or deployment secrets. Google and Microsoft use their ASP.NET Core authentication packages; GitHub uses the OAuth handler and its `user:email` API to obtain a verified email.
 - Register callback paths `/signin-google`, `/signin-microsoft`, and `/signin-github` with each provider.
 - Listener external sign-up creates a Listener account and uses the provider display name. Artist external sign-up collects full name, stage name, college/department, and rights confirmation, then creates a pending Artist profile. Artist sign-in supports already-linked external accounts only.
@@ -278,6 +294,9 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 
 #### `feature/upload-form-v2`
 **Goal:** the full upload form. **FSD:** SCR-10 (FS-UPL-01 to FS-UPL-10). **Guide:** PG-11. Merge the upload fix branches first (section 6).
+
+**Status:** Implemented on `feature/upload-form-v2`; not yet merged. The form now creates and edits tracks with release and multi-genre metadata while retaining the legacy `Track.Genre` value for existing consumers.
+
 - Page header "Upload a track" and "Share original music. Public tracks appear in Browse and Search right away."
 - **Card 1, Audio file:** drop zone "Drag an audio file here or choose one", pill "Choose file", then "Format: EXT · Length: m:ss" ("Reading..." until known, "Unknown" if no extension). Title is pre-filled from the file name.
 - **Card 2, Details:** "Track title" (80, required), "Featured artists (optional)" (80, placeholder "Separate names with commas"), "Release type" (14 options, default Single; "Others" reveals "Specify release type (optional)" max 40, placeholder "e.g. Split EP"), "Release or album title (optional)" (80, placeholder "Leave empty for a single"), "College" (default CCIS). Visibility chips "Public", "Unlisted", "Draft" (default Public). Checkbox "Contains explicit lyrics".
@@ -368,7 +387,7 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 **Goal:** the "Para kay..." wall, reader and composer. **FSD:** SCR-08 (FS-DED-01 to FS-DED-06), US-052 to US-057. **Guide:** PG-09.
 
 **Data**
-- `Dedication` (Id, FromUserId?, FromName max 40, IsAnonymous, ToName max 40, TrackId?, Message max 140, IsHidden, CreatedAt). `TrackId` and `FromUserId` are nullable with `OnDelete(SetNull)`, so a dedication outlives a deleted track or user; the delete action also sets `IsHidden = true` explicitly.
+- `Dedication` (Id, FromUserId?, FromName max 40, IsAnonymous, ToName max 40, TrackId?, Message max 140, IsHidden, CreatedAt). `FromUserId` uses `OnDelete(SetNull)`; the track FK uses `NoAction`, so `HideForTrackAsync` explicitly sets `IsHidden = true` and clears `TrackId` in the same transaction before track deletion.
 - `DedicationReport` (Id, DedicationId, ReporterUserId, Reason, CreatedAt).
 - Migration `AddDedications` is applied.
 
@@ -386,7 +405,7 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 **Server rules, as implemented in `DedicationService.CreateAsync`:**
 1. Trim; empty either → "Add who it's for and a message first."
 2. Over length (40/140/40) → "Too long."
-3. Track must exist (not yet "must be Public" — `// TODO(decision)`, see section 4).
+3. Track must be Public and belong to an Approved artist; otherwise return "Choose a song to dedicate."
 4. 5-per-hour rate limit → "Please wait before posting again."
 5. Link/blocked-word filter → "Please rephrase your message." (word list is a placeholder, see open decisions #3).
 6. Sender name resolution (Anonymous / typed / "A fellow iskolar").
@@ -412,7 +431,7 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 ### D. Finish the two "Coming soon" settings
 
 #### `feature/explicit-content`
-- Make `expl` a `Live` setting in `SettingsCatalog`. Add the explicit flag to uploads if `feature/upload-form-v2` has not yet ("Contains explicit lyrics").
+- Make `expl` a `Live` setting in `SettingsCatalog`. The upload form includes the explicit flag ("Contains explicit lyrics"); retain that field when integrating this behavior.
 - When `expl` is off, hide explicit tracks everywhere (Home, Trending, Search, Collections, Catalogues, Browse). Use the same helper as `PublicTracks()` so no listing forgets it.
 
 #### `feature/listening-activity`
@@ -430,7 +449,7 @@ A reduced first pass, done before most Must-priority branches existed, covering 
 
 #### `feature/ui-polish` (full pass — still to do)
 Everything the generic polish spec asks for, once the pages it covers exist:
-- Responsive layouts (FSD section 8): 768 to 1023 px search collapses to an icon and grids lose columns; below 768 px a bottom tab bar, full-width player, scrollable tables. Reference layout 1280 x 800. Applies especially to Library, Search, Collections, Journey player, Studio, Admin — none of which exist yet.
+- Responsive layouts (FSD section 8): 768 to 1023 px search collapses to an icon and grids lose columns; below 768 px a bottom tab bar, full-width player, scrollable tables. Reference layout 1280 x 800. Applies especially to Library, Search, Collections, Journey player and Studio; the Admin pages now exist and also need the responsive/accessibility review.
 - Accessibility pass to WCAG 2.1 AA: contrast 4.5:1 in both themes and high-contrast mode, keyboard use, focus outlines, ARIA states, touch targets at least 40 px.
 - Branded 403, 404 and 500 pages — **already satisfied** by the existing `Home/Status` action and `Error.cshtml`; just extend them to any new routes.
 - Friendly empty states for every list in the newly-built pages.
@@ -452,7 +471,7 @@ Everything the generic polish spec asks for, once the pages it covers exist:
 | # | Question | Suggestion | Needed by |
 |---|---|---|---|
 | 1 | Maximum audio upload size (FSD OI-02) | 30 MB in config `Uploads:MaxBytes`; also set Kestrel and form limits | upload-form-v2 |
-| 2 | `ArtistProfile` table or fields on `ApplicationUser` | `ArtistProfile` for stage name and status; reuse `Bio` and `UserSocialLink` | artist-accounts |
+| 2 | [Resolved] `ArtistProfile` table or fields on `ApplicationUser` | Use `ArtistProfile` for stage name and status; reuse `Bio` and `UserSocialLink` | artist-accounts (implemented) |
 | 3 | Content of the blocked-words list for dedications | Small list in one class or config file, owned by the team (currently a 2-word placeholder in `DedicationService`) | dedications (already shipped with placeholder — revisit) |
 | 4 | Social sign-in for artists (FSD OI-08) | Not offered in version 1 | external-login |
 | 5 | "Downloaded" filter and offline mode (FSD OI-10) | Treat as "save for later", or remove the filter | library |
@@ -496,3 +515,4 @@ Everything the generic polish spec asks for, once the pages it covers exist:
 |---|---|---|
 | 2026-11-29 | First version: snapshot of `develop`, 23 branches, conventions, open decisions | Claude |
 | 2026-11-30 | `feature/dedications` and `feature/ui-polish-1` implemented and marked done; conventions updated with the AJAX session-expiry pattern; open decision #3 flagged for revisit | Claude |
+| 2026-11-30 | Reconciled with `develop` at `ee15634`: marked merged foundations, documented the TrackGenre integration gap and local pending migration, corrected CSP/dedication status, and added the remaining dependency-aware order | Copilot |

@@ -19,10 +19,11 @@ public class TracksController : Controller
     private readonly IWebHostEnvironment _env;
     private readonly DedicationService _dedications;
     private readonly ArtistAccountService _artistAccounts;
+    private readonly TrackMetadataService _trackMetadata;
+    private readonly TrackUploadService _trackUploads;
+    private readonly long _maxAudioBytes;
 
-    private static readonly string[] AudioExtensions = { ".mp3", ".wav", ".ogg", ".m4a" };
     private static readonly string[] ImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
-    private const long MaxAudioBytes = 20 * 1024 * 1024;
     private const long MaxImageBytes = 3 * 1024 * 1024;
 
     public TracksController(ApplicationDbContext context,
@@ -30,6 +31,9 @@ public class TracksController : Controller
         IWebHostEnvironment env,
         DedicationService dedications,
         ArtistAccountService artistAccounts,
+        TrackMetadataService trackMetadata,
+        TrackUploadService trackUploads,
+        IConfiguration configuration,
         ILogger<TracksController> logger)
     {
         _context = context;
@@ -38,6 +42,9 @@ public class TracksController : Controller
         _env = env;
         _dedications = dedications;
         _artistAccounts = artistAccounts;
+        _trackMetadata = trackMetadata;
+        _trackUploads = trackUploads;
+        _maxAudioBytes = configuration.GetValue<long?>("Uploads:MaxBytes") ?? 30 * 1024 * 1024;
     }
 
     [HttpGet]
@@ -183,59 +190,76 @@ public class TracksController : Controller
     {
         var artistStatus = await GetCurrentArtistStatusAsync();
         if (artistStatus is not (ArtistStatus.Pending or ArtistStatus.Approved)) return Forbid();
-        SetCreateNotice(artistStatus);
-        return View(new TrackFormViewModel());
+
+        var user = await _userManager.GetUserAsync(User);
+        var vm = new TrackFormViewModel
+        {
+            College = Colleges.ForTrackMetadata(user?.College),
+            Visibility = artistStatus == ArtistStatus.Pending ? TrackVisibility.Draft : TrackVisibility.Public
+        };
+        await PrepareUploadFormAsync(vm, artistStatus);
+        return View(vm);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    [RequestSizeLimit(30_000_000)]
-    [RequestFormLimits(MultipartBodyLengthLimit = 30_000_000)]
     public async Task<IActionResult> Create(TrackFormViewModel vm)
     {
         var artistStatus = await GetCurrentArtistStatusAsync();
         if (artistStatus is not (ArtistStatus.Pending or ArtistStatus.Approved)) return Forbid();
-        SetCreateNotice(artistStatus);
 
-        if (vm.AudioFile == null)
-            ModelState.AddModelError(nameof(vm.AudioFile), "Please choose an audio file.");
-        else
-            await ValidateFileAsync(vm.AudioFile, nameof(vm.AudioFile), AudioExtensions, MaxAudioBytes, "audio");
-
+        NormalizeUploadInput(vm);
+        await PrepareUploadFormAsync(vm, artistStatus);
+        var validation = _trackUploads.Validate(vm, vm.AvailableGenres, _maxAudioBytes, audioRequired: true);
+        vm.UploadErrors.AddRange(validation.Errors);
         if (vm.CoverImage != null)
             await ValidateFileAsync(vm.CoverImage, nameof(vm.CoverImage), ImageExtensions, MaxImageBytes, "image");
+        AddModelStateErrors(vm);
+        if (vm.UploadErrors.Count > 0) return View(vm);
 
-        if (!ModelState.IsValid) return View(vm);
-
-        var savedFiles = new List<(string FileName, string Folder)>();
-        var uploader = await _userManager.GetUserAsync(User);
+        var ownerId = _userManager.GetUserId(User)!;
+        var visibility = artistStatus == ArtistStatus.Pending ? TrackVisibility.Draft : vm.Visibility;
+        var now = DateTime.UtcNow;
         var track = new Track
         {
             Title = vm.Title,
-            Genre = vm.Genre,
             Description = vm.Description,
-            College = Colleges.ForTrackMetadata(uploader?.College),
-            Visibility = artistStatus == ArtistStatus.Approved ? TrackVisibility.Public : TrackVisibility.Draft,
-            FileFormat = Path.GetExtension(vm.AudioFile!.FileName).TrimStart('.').ToUpperInvariant(),
-            OriginalFileName = Path.GetFileName(vm.AudioFile.FileName),
-            FirstPublishedAt = artistStatus == ArtistStatus.Approved ? DateTime.UtcNow : null,
-            UploaderId = _userManager.GetUserId(User)!
+            FeaturedArtists = vm.FeaturedArtists,
+            College = vm.College,
+            Visibility = visibility,
+            IsExplicit = vm.IsExplicit,
+            RightsConfirmed = true,
+            RightsConfirmedAt = now,
+            DurationSeconds = validation.DurationSeconds ?? 180,
+            FileFormat = validation.FileFormat!,
+            OriginalFileName = Path.GetFileName(vm.AudioFile!.FileName)[..Math.Min(Path.GetFileName(vm.AudioFile.FileName).Length, 255)],
+            FirstPublishedAt = visibility == TrackVisibility.Public ? now : null,
+            UploaderId = ownerId
         };
-        int trackId;
 
+        var genreResult = await _trackMetadata.ReplaceGenresAsync(track, BuildGenreSelections(vm));
+        if (!genreResult.Ok)
+        {
+            vm.UploadErrors.Add(genreResult.Message!);
+            return View(vm);
+        }
+        SetLegacyGenre(track, vm);
+
+        var savedFiles = new List<(string FileName, string Folder)>();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            track.AudioFilePath = await SaveFileAsync(vm.AudioFile!, "audio");
+            track.AudioFilePath = await SaveFileAsync(vm.AudioFile, "audio");
             savedFiles.Add((track.AudioFilePath, "audio"));
-
             if (vm.CoverImage != null)
             {
                 track.CoverImagePath = await SaveFileAsync(vm.CoverImage, "covers");
                 savedFiles.Add((track.CoverImagePath, "covers"));
             }
 
+            await SetReleaseAsync(track, vm, ownerId);
             _context.Tracks.Add(track);
             await _context.SaveChangesAsync();
-            trackId = track.Id;
+            await transaction.CommitAsync();
         }
         catch (Exception operationException)
         {
@@ -243,10 +267,10 @@ public class TracksController : Controller
             throw;
         }
 
-        TempData["Success"] = artistStatus == ArtistStatus.Approved ? "Track uploaded." : "Draft saved.";
-        return artistStatus == ArtistStatus.Approved
-            ? RedirectToAction(nameof(Details), new { id = trackId })
-            : RedirectToAction(nameof(Edit), new { id = trackId });
+        TempData["UploadSuccess"] = SuccessMessage(track);
+        return track.Visibility == TrackVisibility.Public
+            ? RedirectToAction(nameof(Details), new { id = track.Id })
+            : RedirectToAction(nameof(Edit), new { id = track.Id });
     }
 
     // UPDATE
@@ -254,59 +278,73 @@ public class TracksController : Controller
     {
         if (id == null) return NotFound();
 
-        var track = await _context.Tracks.FindAsync(id);
-        if (track == null) return NotFound();
-        if (!IsOwner(track)) return Forbid();
+        var track = await LoadTrackForEditingAsync(id.Value);
+        if (track == null || !IsOwner(track)) return NotFound();
+        var artistStatus = await GetCurrentArtistStatusAsync();
+        if (artistStatus is not (ArtistStatus.Pending or ArtistStatus.Approved)) return Forbid();
 
-        return View(new TrackFormViewModel
-        {
-            Id = track.Id,
-            Title = track.Title,
-            Genre = track.Genre,
-            Description = track.Description,
-            ExistingAudioPath = track.AudioFilePath,
-            ExistingCoverPath = track.CoverImagePath
-        });
+        var vm = CreateUploadViewModel(track);
+        await PrepareUploadFormAsync(vm, artistStatus);
+        return View(vm);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    [RequestSizeLimit(30_000_000)]
-    [RequestFormLimits(MultipartBodyLengthLimit = 30_000_000)]
     public async Task<IActionResult> Edit(int id, TrackFormViewModel vm)
     {
         if (id != vm.Id) return NotFound();
 
-        var track = await _context.Tracks.FindAsync(id);
-        if (track == null) return NotFound();
-        if (!IsOwner(track)) return Forbid();
+        var track = await LoadTrackForEditingAsync(id);
+        if (track == null || !IsOwner(track)) return NotFound();
+        var artistStatus = await GetCurrentArtistStatusAsync();
+        if (artistStatus is not (ArtistStatus.Pending or ArtistStatus.Approved)) return Forbid();
 
-        if (vm.AudioFile != null)
-            await ValidateFileAsync(vm.AudioFile, nameof(vm.AudioFile), AudioExtensions, MaxAudioBytes, "audio");
+        NormalizeUploadInput(vm);
+        vm.ExistingAudioPath = track.AudioFilePath;
+        vm.ExistingCoverPath = track.CoverImagePath;
+        vm.ExistingDurationSeconds = track.DurationSeconds;
+        vm.ExistingFileFormat = track.FileFormat;
+        await PrepareUploadFormAsync(vm, artistStatus);
+        var validation = _trackUploads.Validate(vm, vm.AvailableGenres, _maxAudioBytes, audioRequired: false);
+        vm.UploadErrors.AddRange(validation.Errors);
         if (vm.CoverImage != null)
             await ValidateFileAsync(vm.CoverImage, nameof(vm.CoverImage), ImageExtensions, MaxImageBytes, "image");
+        AddModelStateErrors(vm);
+        if (vm.UploadErrors.Count > 0) return View(vm);
 
-        if (!ModelState.IsValid)
+        var genreResult = await _trackMetadata.ReplaceGenresAsync(track, BuildGenreSelections(vm));
+        if (!genreResult.Ok)
         {
-            vm.ExistingAudioPath = track.AudioFilePath;
-            vm.ExistingCoverPath = track.CoverImagePath;
+            vm.UploadErrors.Add(genreResult.Message!);
             return View(vm);
         }
 
-        var savedFiles = new List<(string FileName, string Folder)>();
         var oldAudioFilePath = track.AudioFilePath;
         var oldCoverImagePath = track.CoverImagePath;
-
+        var savedFiles = new List<(string FileName, string Folder)>();
+        var ownerId = _userManager.GetUserId(User)!;
+        var visibility = artistStatus == ArtistStatus.Pending ? TrackVisibility.Draft : vm.Visibility;
+        var now = DateTime.UtcNow;
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
             track.Title = vm.Title;
-            track.Genre = vm.Genre;
             track.Description = vm.Description;
+            track.FeaturedArtists = vm.FeaturedArtists;
+            track.College = vm.College;
+            track.Visibility = visibility;
+            track.IsExplicit = vm.IsExplicit;
+            track.RightsConfirmed = true;
+            track.RightsConfirmedAt ??= now;
+            track.FirstPublishedAt ??= visibility == TrackVisibility.Public ? now : null;
+            SetLegacyGenre(track, vm);
 
             if (vm.AudioFile != null)
             {
                 track.AudioFilePath = await SaveFileAsync(vm.AudioFile, "audio");
-                track.FileFormat = Path.GetExtension(vm.AudioFile.FileName).TrimStart('.').ToUpperInvariant();
-                track.OriginalFileName = Path.GetFileName(vm.AudioFile.FileName);
+                track.FileFormat = validation.FileFormat!;
+                var originalFileName = Path.GetFileName(vm.AudioFile.FileName);
+                track.OriginalFileName = originalFileName[..Math.Min(originalFileName.Length, 255)];
+                track.DurationSeconds = validation.DurationSeconds ?? 180;
                 savedFiles.Add((track.AudioFilePath, "audio"));
             }
 
@@ -316,7 +354,9 @@ public class TracksController : Controller
                 savedFiles.Add((track.CoverImagePath, "covers"));
             }
 
+            await SetReleaseAsync(track, vm, ownerId);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
         }
         catch (Exception operationException)
         {
@@ -324,15 +364,13 @@ public class TracksController : Controller
             throw;
         }
 
-        if (vm.AudioFile != null)
-            DeleteFile(oldAudioFilePath, "audio");
-        if (vm.CoverImage != null)
-            DeleteFile(oldCoverImagePath, "covers");
+        if (vm.AudioFile != null) DeleteFile(oldAudioFilePath, "audio");
+        if (vm.CoverImage != null) DeleteFile(oldCoverImagePath, "covers");
 
-        TempData["Success"] = track.Visibility == TrackVisibility.Draft ? "Draft updated." : "Track updated.";
-        return track.Visibility == TrackVisibility.Draft
-            ? RedirectToAction(nameof(Edit), new { id = track.Id })
-            : RedirectToAction(nameof(Details), new { id = track.Id });
+        TempData["UploadSuccess"] = SuccessMessage(track);
+        return track.Visibility == TrackVisibility.Public
+            ? RedirectToAction(nameof(Details), new { id = track.Id })
+            : RedirectToAction(nameof(Edit), new { id = track.Id });
     }
 
     // DELETE
@@ -401,6 +439,115 @@ public class TracksController : Controller
         if (status == ArtistStatus.Pending)
             ViewData["DraftOnly"] = true;
     }
+
+    private async Task PrepareUploadFormAsync(TrackFormViewModel vm, ArtistStatus? status)
+    {
+        vm.AvailableGenres = await _context.Genres.AsNoTracking()
+            .OrderBy(genre => genre.Id)
+            .Select(genre => new TrackGenreOptionViewModel { Id = genre.Id, Name = genre.Name })
+            .ToListAsync();
+        ViewData["CollegeChoices"] = Colleges.Choices;
+        ViewData["ReleaseTypes"] = Enum.GetValues<ReleaseType>();
+        SetCreateNotice(status);
+        if (status == ArtistStatus.Pending)
+            vm.Visibility = TrackVisibility.Draft;
+    }
+
+    private static void NormalizeUploadInput(TrackFormViewModel vm)
+    {
+        vm.Title = vm.Title?.Trim() ?? string.Empty;
+        vm.FeaturedArtists = string.IsNullOrWhiteSpace(vm.FeaturedArtists) ? null : vm.FeaturedArtists.Trim();
+        vm.ReleaseTitle = string.IsNullOrWhiteSpace(vm.ReleaseTitle) ? null : vm.ReleaseTitle.Trim();
+        vm.CustomReleaseType = string.IsNullOrWhiteSpace(vm.CustomReleaseType) ? null : vm.CustomReleaseType.Trim();
+        vm.CustomGenreName = string.IsNullOrWhiteSpace(vm.CustomGenreName) ? null : vm.CustomGenreName.Trim();
+        vm.Description = string.IsNullOrWhiteSpace(vm.Description) ? null : vm.Description.Trim();
+    }
+
+    private void AddModelStateErrors(TrackFormViewModel vm)
+    {
+        foreach (var error in ModelState.Values.SelectMany(value => value.Errors)
+                     .Select(error => error.ErrorMessage)
+                     .Where(message => !string.IsNullOrWhiteSpace(message)))
+        {
+            if (!vm.UploadErrors.Contains(error, StringComparer.Ordinal))
+                vm.UploadErrors.Add(error);
+        }
+    }
+
+    private static IReadOnlyCollection<TrackGenreSelection> BuildGenreSelections(TrackFormViewModel vm)
+    {
+        var otherGenreId = vm.AvailableGenres
+            .FirstOrDefault(genre => genre.Name.Equals("Other", StringComparison.OrdinalIgnoreCase))?.Id;
+        return vm.GenreIds.Select(id => new TrackGenreSelection(
+            id,
+            id == otherGenreId ? vm.CustomGenreName : null)).ToArray();
+    }
+
+    private static void SetLegacyGenre(Track track, TrackFormViewModel vm)
+    {
+        var firstGenreId = vm.GenreIds.FirstOrDefault();
+        var firstGenre = vm.AvailableGenres.FirstOrDefault(genre => genre.Id == firstGenreId);
+        track.Genre = firstGenre == null
+            ? null
+            : firstGenre.Name.Equals("Other", StringComparison.OrdinalIgnoreCase)
+                ? vm.CustomGenreName ?? firstGenre.Name
+                : firstGenre.Name;
+    }
+
+    private async Task SetReleaseAsync(Track track, TrackFormViewModel vm, string ownerId)
+    {
+        if (string.IsNullOrWhiteSpace(vm.ReleaseTitle))
+        {
+            track.Release = null;
+            track.ReleaseId = null;
+            return;
+        }
+
+        var release = await _context.Releases
+            .FirstOrDefaultAsync(item => item.OwnerId == ownerId && item.Title == vm.ReleaseTitle);
+        if (release == null)
+        {
+            release = new Release { OwnerId = ownerId, Title = vm.ReleaseTitle };
+            _context.Releases.Add(release);
+        }
+
+        release.ReleaseType = vm.ReleaseType;
+        release.CustomTypeName = vm.ReleaseType == ReleaseType.Others ? vm.CustomReleaseType : null;
+        track.Release = release;
+    }
+
+    private async Task<Track?> LoadTrackForEditingAsync(int id) => await _context.Tracks
+        .Include(track => track.TrackGenres)
+            .ThenInclude(link => link.Genre)
+        .Include(track => track.Release)
+        .FirstOrDefaultAsync(track => track.Id == id);
+
+    private static TrackFormViewModel CreateUploadViewModel(Track track) => new()
+    {
+        Id = track.Id,
+        Title = track.Title,
+        Genre = track.Genre,
+        Description = track.Description,
+        FeaturedArtists = track.FeaturedArtists,
+        ReleaseTitle = track.Release?.Title,
+        ReleaseType = track.Release?.ReleaseType ?? ReleaseType.Single,
+        CustomReleaseType = track.Release?.CustomTypeName,
+        College = track.College,
+        Visibility = track.Visibility,
+        IsExplicit = track.IsExplicit,
+        RightsConfirmed = track.RightsConfirmed,
+        GenreIds = track.TrackGenres.Select(link => link.GenreId).ToList(),
+        CustomGenreName = track.TrackGenres
+            .FirstOrDefault(link => link.Genre.Name.Equals("Other", StringComparison.OrdinalIgnoreCase))?.CustomName,
+        ExistingAudioPath = track.AudioFilePath,
+        ExistingCoverPath = track.CoverImagePath,
+        ExistingDurationSeconds = track.DurationSeconds,
+        ExistingFileFormat = track.FileFormat
+    };
+
+    private static string SuccessMessage(Track track) => track.Visibility == TrackVisibility.Public
+        ? $"“{track.Title}” is live. It now shows in Browse and Search."
+        : $"“{track.Title}” was saved but is not listed publicly.";
 
     private async Task ValidateFileAsync(IFormFile file, string field, string[] allowed, long maxBytes, string kind)
     {
