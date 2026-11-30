@@ -26,6 +26,7 @@ public class SettingsController : Controller
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly ApplicationDbContext _db;
+    private readonly DedicationService _dedications;
     private readonly IWebHostEnvironment _environment;
     private readonly ILogger<SettingsController> _logger;
 
@@ -35,6 +36,7 @@ public class SettingsController : Controller
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
     ApplicationDbContext db,
+    DedicationService dedications,
     IWebHostEnvironment environment,
     ILogger<SettingsController> logger)
     {
@@ -43,6 +45,7 @@ public class SettingsController : Controller
         _userManager = userManager;
         _signInManager = signInManager;
         _db = db;
+        _dedications = dedications;
         _environment = environment;
         _logger = logger;
     }
@@ -218,6 +221,8 @@ public class SettingsController : Controller
                 await _db.TrackPlays
                     .Where(play => play.UserId == user.Id)
                     .ExecuteDeleteAsync();
+
+                await _dedications.HideForUserTracksAsync(user.Id);
 
                 await _db.Tracks
                     .Where(track => track.UploaderId == user.Id)

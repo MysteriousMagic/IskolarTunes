@@ -1,0 +1,66 @@
+@model IskolarTunes.ViewModels.DedicationComposeViewModel
+
+<dialog id="dedicationComposer" class="it-dialog" aria-label="Dedicate a song">
+    <form method="post" asp-controller="Dedications" asp-action="Create" id="dedicationForm" class="it-dialog-body">
+        @Html.AntiForgeryToken()
+
+        <div class="it-dialog-head">
+            <h2 class="it-dialog-title">Dedicate a song</h2>
+            <button type="button" class="it-icon-btn" data-close-dialog aria-label="Close">
+                <svg class="it-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+            </button>
+        </div>
+
+        <p class="it-field-error" id="dedicationError" role="alert" hidden></p>
+
+        <label class="it-field">
+            <span>Para kay (who is it for?)</span>
+            <input type="text" name="toName" maxlength="40" placeholder="Name, class, or org" required />
+        </label>
+
+        <label class="it-field">
+            <span>Song</span>
+            <select name="trackId" required disabled="@(Model.Tracks.Count == 0 ? "disabled" : null)">
+                @if (Model.Tracks.Count == 0)
+                {
+                    <option value="" selected>No songs are available yet</option>
+                }
+                else
+                {
+                    <option value="" disabled selected>Choose a song</option>
+                    @foreach (var track in Model.Tracks)
+                    {
+                        <option value="@track.Id">@track.Title &middot; @track.ArtistName</option>
+                    }
+                }
+            </select>
+        </label>
+
+        <label class="it-field">
+            <span>Your message</span>
+            <textarea name="message" id="dedicationMessage" maxlength="140" rows="4"
+                      placeholder="Write something from the heart" required></textarea>
+            <span class="it-counter" id="dedicationCounter">0 / 140</span>
+        </label>
+
+        <label class="it-field">
+            <span>From</span>
+            <input type="text" name="fromName" maxlength="40" placeholder="Your name (optional)" />
+        </label>
+
+        <label class="it-check">
+            <input type="checkbox" name="sendAnonymously" value="true" @(Model.AnonymousByDefault ? "checked" : "") />
+            <span>Send anonymously</span>
+        </label>
+
+        @if (Model.Tracks.Count == 0)
+        {
+            <p class="it-muted">There are no songs available to dedicate yet.</p>
+        }
+
+        <div class="it-dialog-actions">
+            <button type="button" class="it-pill it-pill-ghost" data-close-dialog>Cancel</button>
+            <button type="submit" class="it-pill" disabled="@(Model.Tracks.Count == 0 ? "disabled" : null)">Post dedication</button>
+        </div>
+    </form>
+</dialog>

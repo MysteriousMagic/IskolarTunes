@@ -379,6 +379,18 @@
         }
     }
 
+    window.itPlayTrack = function (id, title, artist) {
+        id = parseInt(id, 10);
+        if (!Number.isInteger(id) || id <= 0) return;
+
+        var i = tracks.findIndex(function (track) { return track.id === id; });
+        if (i < 0) {
+            tracks.push({ id: id, title: title || '', artist: artist || '', genre: '', liked: false, likes: 0 });
+            i = tracks.length - 1;
+        }
+        goTo(i, true);
+    };
+
     function prev() {
         if (audio.getAttribute('src') && audio.currentTime > 3) { audio.currentTime = 0; return; }
         goTo((cur - 1 + tracks.length) % tracks.length, true);

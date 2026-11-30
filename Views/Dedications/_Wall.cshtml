@@ -1,0 +1,29 @@
+@model IReadOnlyList<IskolarTunes.ViewModels.DedicationNoteViewModel>
+@{ var culture = System.Globalization.CultureInfo.InvariantCulture; }
+
+<section class="it-ded-wall" aria-labelledby="dedicationsTitle">
+    <div class="it-section-head">
+        <h2 class="it-h2" id="dedicationsTitle">Dedications &middot; Para kay...</h2>
+        <button type="button" class="it-pill" id="dedicateBtn">Dedicate a song</button>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <p class="it-muted">No dedications yet. Be the first to write one.</p>
+    }
+    else
+    {
+        <div class="it-ded-grid">
+            @foreach (var note in Model)
+            {
+                <button type="button" class="it-ded-note" data-dedication="@note.Id"
+                        style="--rot:@note.RotationDeg.ToString("0.0", culture)deg"
+                        aria-label="Read dedication for @note.ToName">
+                    <span class="it-ded-to">Para kay @note.ToName</span>
+                    <span class="it-ded-msg">&ldquo;@note.Message&rdquo;</span>
+                    <span class="it-ded-meta">&#9834; @note.TrackTitle &middot; @note.FromDisplay</span>
+                </button>
+            }
+        </div>
+    }
+</section>

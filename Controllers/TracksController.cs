@@ -1,4 +1,5 @@
 using IskolarTunes.Data;
+using IskolarTunes.Services;
 using IskolarTunes.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -16,6 +17,7 @@ public class TracksController : Controller
     private readonly ILogger<TracksController> _logger;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IWebHostEnvironment _env;
+    private readonly DedicationService _dedications;
 
     private static readonly string[] AudioExtensions = { ".mp3", ".wav", ".ogg", ".m4a" };
     private static readonly string[] ImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
@@ -25,12 +27,14 @@ public class TracksController : Controller
     public TracksController(ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         IWebHostEnvironment env,
+        DedicationService dedications,
         ILogger<TracksController> logger)
     {
         _context = context;
         _logger = logger;
         _userManager = userManager;
         _env = env;
+        _dedications = dedications;
     }
 
     [HttpGet]
@@ -326,8 +330,13 @@ public class TracksController : Controller
         var audioPath = track.AudioFilePath;
         var coverPath = track.CoverImagePath;
 
-        _context.Tracks.Remove(track);
-        await _context.SaveChangesAsync();
+        await using (var transaction = await _context.Database.BeginTransactionAsync())
+        {
+            await _dedications.HideForTrackAsync(id);
+            _context.Tracks.Remove(track);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
 
         DeleteFile(audioPath, "audio");
         DeleteFile(coverPath, "covers");
@@ -374,7 +383,7 @@ public class TracksController : Controller
         int read;
         await using (var stream = file.OpenReadStream())
         {
-            read = await stream.ReadAsync(header, 0, header.Length);
+            read = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
         }
 
         if (!HasValidSignature(ext, header, read))
@@ -391,12 +400,13 @@ public class TracksController : Controller
 
         return ext switch
         {
-            ".mp3" => Ascii(0, "ID3") || (h[0] == 0xFF && (h[1] & 0xE0) == 0xE0),
+            ".mp3" => (len >= 10 && Ascii(0, "ID3")) || (h[0] == 0xFF && (h[1] & 0xE0) == 0xE0),
             ".wav" => Ascii(0, "RIFF") && Ascii(8, "WAVE"),
             ".ogg" => Ascii(0, "OggS"),
             ".m4a" => Ascii(4, "ftyp"),
             ".jpg" or ".jpeg" => h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF,
-            ".png" => h[0] == 0x89 && h[1] == 0x50 && h[2] == 0x4E && h[3] == 0x47,
+            ".png" => h[0] == 0x89 && h[1] == 0x50 && h[2] == 0x4E && h[3] == 0x47 &&
+                      h[4] == 0x0D && h[5] == 0x0A && h[6] == 0x1A && h[7] == 0x0A,
             ".webp" => Ascii(0, "RIFF") && Ascii(8, "WEBP"),
             _ => false
         };

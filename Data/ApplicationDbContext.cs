@@ -18,6 +18,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TrackPlay> TrackPlays { get; set; }
     public DbSet<UserSetting> UserSettings => Set<UserSetting>();
     public DbSet<UserSocialLink> UserSocialLinks => Set<UserSocialLink>();
+    public DbSet<Dedication> Dedications => Set<Dedication>();
+    public DbSet<DedicationReport> DedicationReports => Set<DedicationReport>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -101,5 +103,33 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .WithMany()
             .HasForeignKey(p => p.OwnerId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<Dedication>(e =>
+        {
+            e.HasIndex(d => new { d.FromUserId, d.CreatedAt });
+
+            e.HasOne(d => d.Track)
+                .WithMany(t => t.Dedications)
+                .HasForeignKey(d => d.TrackId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            e.HasOne(d => d.FromUser)
+                .WithMany()
+                .HasForeignKey(d => d.FromUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<DedicationReport>(e =>
+        {
+            e.HasOne(r => r.Dedication)
+                .WithMany()
+                .HasForeignKey(r => r.DedicationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(r => r.Reporter)
+                .WithMany()
+                .HasForeignKey(r => r.ReporterUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
     }
 }

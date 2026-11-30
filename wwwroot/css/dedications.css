@@ -1,0 +1,99 @@
+/* Dedications: wall, composer and reader dialogs */
+
+.it-ded-wall { margin-top: 2rem; }
+
+.it-ded-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+@media (max-width: 900px) { .it-ded-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .it-ded-grid { grid-template-columns: 1fr; } }
+
+.it-ded-note {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    min-width: 0;
+    text-align: left;
+    background: #FCE588;
+    color: #3A2E04;
+    border: none;
+    border-radius: 6px;
+    padding: 1rem 1.1rem 1.2rem;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .18);
+    transform: rotate(var(--rot, 0deg));
+    cursor: pointer;
+    transition: transform .15s ease;
+    font: inherit;
+}
+.it-ded-note:hover, .it-ded-note:focus-visible { transform: rotate(var(--rot, 0deg)) translateY(-3px); }
+
+.it-ded-to { font-weight: 700; }
+.it-ded-msg {
+    font-style: italic;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.it-ded-meta { font-size: .85rem; opacity: .8; overflow-wrap: anywhere; }
+
+.it-dialog {
+    border: 1px solid var(--it-ln);
+    border-radius: 16px;
+    padding: 0;
+    background: var(--it-sf);
+    color: var(--it-tx);
+    width: min(480px, 92vw);
+    max-height: min(90vh, 760px);
+    overflow-y: auto;
+}
+.it-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+
+.it-dialog-body { display: flex; flex-direction: column; gap: .9rem; padding: 1.5rem; }
+.it-dialog-head { display: flex; align-items: center; justify-content: space-between; }
+.it-dialog-title { font-size: 1.3rem; margin: 0; }
+
+.it-field { display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; }
+.it-field input, .it-field select, .it-field textarea {
+    border: 1px solid var(--it-ln);
+    border-radius: 8px;
+    padding: .55rem .7rem;
+    background: var(--it-bg);
+    color: var(--it-tx);
+    font: inherit;
+}
+.it-field input:focus-visible, .it-field select:focus-visible, .it-field textarea:focus-visible {
+    outline: 2px solid var(--it-ac);
+    outline-offset: 1px;
+}
+
+.it-counter { align-self: flex-end; font-size: .8rem; color: var(--it-mu); }
+.it-check { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.it-check input { width: 1rem; height: 1rem; accent-color: var(--it-ac); }
+.it-field-error { color: #9B1C1C; font-size: .9rem; margin: 0; }
+[data-bs-theme="dark"] .it-field-error { color: #FF9B91; }
+
+.it-dialog-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .4rem; }
+
+.it-ded-reader-to { font-size: 1.6rem; margin: 0; overflow-wrap: anywhere; }
+.it-ded-reader-msg { font-style: italic; font-size: 1.1rem; overflow-wrap: anywhere; }
+.it-ded-reader-from { color: var(--it-mu); margin: 0; }
+
+.it-ded-song-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border: 1px solid var(--it-ln);
+    border-radius: 10px;
+    padding: .7rem .9rem;
+}
+.it-ded-song-title { font-weight: 600; }
+.it-ded-song-artist { font-size: .85rem; color: var(--it-mu); }
+
+@media (prefers-reduced-motion: reduce) {
+    .it-ded-note { transition: none; }
+}
