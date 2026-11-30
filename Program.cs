@@ -260,7 +260,7 @@ app.Use(async (context, next) =>
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
         "font-src 'self' https://fonts.gstatic.com; " +
         "img-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'self'; " +
-        "form-action 'self'; frame-ancestors 'none'";
+        "form-action 'self' https://accounts.google.com https://github.com; frame-ancestors 'none'";
     await next();
 });
 

@@ -257,9 +257,9 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 - Register each provider only when both client credentials exist in configuration; keep all credentials in User Secrets or deployment secrets. Google and Microsoft use their ASP.NET Core authentication packages; GitHub uses the OAuth handler and its `user:email` API to obtain a verified email.
 - Register callback paths `/signin-google`, `/signin-microsoft`, and `/signin-github` with each provider.
 - Listener external sign-up creates a Listener account and uses the provider display name. Artist external sign-up collects full name, stage name, college/department, and rights confirmation, then creates a pending Artist profile. Artist sign-in supports already-linked external accounts only.
-- Show Google, Microsoft, and GitHub on all listener and artist sign-in/sign-up forms; clearly disable providers without credentials. If a provider fails or is cancelled, return to the appropriate page with an error. Buttons use the FSD text "Or sign in with" / "Or sign up with". No Apple sign-in.
+- Show Google and GitHub on all listener and artist sign-in/sign-up forms; clearly disable providers without credentials. Microsoft OAuth may remain configured but its button is currently hidden by request. If a provider fails or is cancelled, return to the appropriate page with an error. Buttons use the FSD text "Or sign in with" / "Or sign up with". No Apple sign-in.
 - Settings > Security linked accounts: removing the only external login is refused unless a password has been set: "Add a password first."
-- The CSP `form-action 'self'` permits same-origin form submission to the authentication endpoints; verify the subsequent provider redirect in the target browsers before changing CSP.
+- The CSP `form-action` permits same-origin form submission plus redirects to Google's `https://accounts.google.com` and GitHub's `https://github.com` OAuth authorization origins. Do not broaden this allowlist without a provider requirement.
 
 ### B. Artist side
 
