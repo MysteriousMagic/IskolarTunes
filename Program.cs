@@ -1,7 +1,14 @@
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 using IskolarTunes.Authorization;
 using IskolarTunes.Data;
 using IskolarTunes.Models;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OAuth;
+using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication.MicrosoftAccount;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +19,30 @@ using IskolarTunes.Services;
 using Microsoft.AspNetCore.Identity.UI.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+Task HandleExternalAuthenticationFailure(RemoteFailureContext context)
+{
+    var logger = context.HttpContext.RequestServices
+        .GetRequiredService<ILoggerFactory>()
+        .CreateLogger("ExternalAuthentication");
+    logger.LogWarning(context.Failure, "External provider authentication failed.");
+
+    context.HandleResponse();
+    var redirectUrl = context.Properties?.RedirectUri;
+    if (!string.IsNullOrWhiteSpace(redirectUrl)
+        && redirectUrl.StartsWith("/", StringComparison.Ordinal)
+        && !redirectUrl.StartsWith("//", StringComparison.Ordinal))
+    {
+        var separator = redirectUrl.Contains('?') ? '&' : '?';
+        context.Response.Redirect($"{redirectUrl}{separator}remoteError=provider_error");
+    }
+    else
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+    }
+
+    return Task.CompletedTask;
+}
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
@@ -37,6 +68,83 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 })
 .AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<ApplicationDbContext>();
+
+var externalAuthentication = builder.Services.AddAuthentication();
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
+{
+    externalAuthentication.AddGoogle("Google", options =>
+    {
+        options.ClientId = googleClientId;
+        options.ClientSecret = googleClientSecret;
+        options.CallbackPath = "/signin-google";
+        options.Events.OnRemoteFailure = HandleExternalAuthenticationFailure;
+    });
+}
+
+var microsoftClientId = builder.Configuration["Authentication:Microsoft:ClientId"];
+var microsoftClientSecret = builder.Configuration["Authentication:Microsoft:ClientSecret"];
+if (!string.IsNullOrWhiteSpace(microsoftClientId) && !string.IsNullOrWhiteSpace(microsoftClientSecret))
+{
+    externalAuthentication.AddMicrosoftAccount("Microsoft", options =>
+    {
+        options.ClientId = microsoftClientId;
+        options.ClientSecret = microsoftClientSecret;
+        options.CallbackPath = "/signin-microsoft";
+        options.Events.OnRemoteFailure = HandleExternalAuthenticationFailure;
+    });
+}
+
+var githubClientId = builder.Configuration["Authentication:GitHub:ClientId"];
+var githubClientSecret = builder.Configuration["Authentication:GitHub:ClientSecret"];
+if (!string.IsNullOrWhiteSpace(githubClientId) && !string.IsNullOrWhiteSpace(githubClientSecret))
+{
+    externalAuthentication.AddOAuth("GitHub", options =>
+    {
+        options.ClientId = githubClientId;
+        options.ClientSecret = githubClientSecret;
+        options.CallbackPath = "/signin-github";
+        options.AuthorizationEndpoint = "https://github.com/login/oauth/authorize";
+        options.TokenEndpoint = "https://github.com/login/oauth/access_token";
+        options.UserInformationEndpoint = "https://api.github.com/user";
+        options.Scope.Add("read:user");
+        options.Scope.Add("user:email");
+        options.ClaimActions.MapJsonKey(ClaimTypes.NameIdentifier, "id");
+        options.ClaimActions.MapJsonKey(ClaimTypes.Name, "name");
+        options.Events.OnRemoteFailure = HandleExternalAuthenticationFailure;
+        options.Events.OnCreatingTicket = async context =>
+        {
+            using var userRequest = new HttpRequestMessage(HttpMethod.Get, context.Options.UserInformationEndpoint);
+            userRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            userRequest.Headers.UserAgent.ParseAdd("IskolarTunes/1.0");
+            userRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", context.AccessToken);
+            using var userResponse = await context.Backchannel.SendAsync(userRequest, context.HttpContext.RequestAborted);
+            userResponse.EnsureSuccessStatusCode();
+            await using var userStream = await userResponse.Content.ReadAsStreamAsync(context.HttpContext.RequestAborted);
+            using var userJson = await JsonDocument.ParseAsync(userStream, cancellationToken: context.HttpContext.RequestAborted);
+            context.RunClaimActions(userJson.RootElement);
+
+            using var emailRequest = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/user/emails");
+            emailRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            emailRequest.Headers.UserAgent.ParseAdd("IskolarTunes/1.0");
+            emailRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", context.AccessToken);
+            using var emailResponse = await context.Backchannel.SendAsync(emailRequest, context.HttpContext.RequestAborted);
+            emailResponse.EnsureSuccessStatusCode();
+            await using var emailStream = await emailResponse.Content.ReadAsStreamAsync(context.HttpContext.RequestAborted);
+            using var emailJson = await JsonDocument.ParseAsync(emailStream, cancellationToken: context.HttpContext.RequestAborted);
+
+            var verifiedEmail = emailJson.RootElement.EnumerateArray()
+                .Where(email => email.TryGetProperty("verified", out var verified) && verified.GetBoolean())
+                .OrderByDescending(email => email.TryGetProperty("primary", out var primary) && primary.GetBoolean())
+                .Select(email => email.TryGetProperty("email", out var value) ? value.GetString() : null)
+                .FirstOrDefault(email => !string.IsNullOrWhiteSpace(email));
+
+            if (verifiedEmail != null)
+                context.Identity!.AddClaim(new Claim(ClaimTypes.Email, verifiedEmail));
+        };
+    });
+}
 
 builder.Services.AddRazorPages(options =>
 {

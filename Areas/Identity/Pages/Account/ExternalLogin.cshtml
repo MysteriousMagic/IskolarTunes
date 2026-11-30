@@ -1,31 +1,25 @@
 @page
 @model ExternalLoginModel
 @{
-    ViewData["Title"] = "Register";
+    ViewData["Title"] = "Complete sign up";
+    Layout = "_AuthLayout";
 }
 
-<h1>@ViewData["Title"]</h1>
-<h2 id="external-login-title">Associate your @Model.ProviderDisplayName account.</h2>
-<hr />
+<div class="it-auth-card">
+    <h1 id="external-login-title">Finish signing up with @Model.ProviderDisplayName</h1>
+    <p id="external-login-description" class="it-auth-sub">
+        Your verified provider email will be used for your IskolarTunes listener account.
+    </p>
 
-<p id="external-login-description" class="text-info">
-    You've successfully authenticated with <strong>@Model.ProviderDisplayName</strong>.
-    Please enter an email address for this site below and click the Register button to finish
-    logging in.
-</p>
-
-<div class="row">
-    <div class="col-md-4">
-        <form asp-page-handler="Confirmation" asp-route-returnUrl="@Model.ReturnUrl" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
-            <div class="form-floating mb-3">
-                <input asp-for="Input.Email" class="form-control" autocomplete="email" placeholder="Please enter your email."/>
-                <label asp-for="Input.Email" class="form-label"></label>
-                <span asp-validation-for="Input.Email" class="text-danger"></span>
-            </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Register</button>
-        </form>
+<form asp-page-handler="Confirmation" asp-route-returnUrl="@Model.ReturnUrl" method="post" class="it-auth-form">
+    <div asp-validation-summary="ModelOnly" class="it-auth-alert" role="alert"></div>
+    <div class="it-auth-field">
+        <input asp-for="Input.Email" type="email" class="it-auth-in" autocomplete="email" aria-label="Verified email" readonly />
+        <span asp-validation-for="Input.Email" class="it-auth-err"></span>
     </div>
+    <button type="submit" class="it-auth-go">Create listener account</button>
+</form>
+<a class="it-auth-link" asp-page="/Account/Login">Cancel and return to sign in</a>
 </div>
 
 @section Scripts {

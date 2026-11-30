@@ -3,6 +3,9 @@
 @{
     ViewData["Title"] = "Artist sign in";
     Layout = "_AuthLayout";
+    ViewData["ExternalHeading"] = "Or sign in with";
+    ViewData["ExternalIsArtist"] = true;
+    ViewData["ReturnUrl"] = Url.Page("./ArtistLogin", pageHandler: "Complete");
 }
 
 <div class="it-auth-card">
@@ -32,6 +35,8 @@
         </label>
         <button type="submit" class="it-auth-go">Sign in</button>
     </form>
+
+    <partial name="_ExternalLoginButtons" model="Model.ExternalLogins" />
 
     <a class="it-auth-link" asp-area="Identity" asp-page="/Account/Login">Not an artist? Listener log-in</a>
 </div>

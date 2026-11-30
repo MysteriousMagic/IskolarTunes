@@ -3,6 +3,7 @@
 
 using System;
 using System.ComponentModel.DataAnnotations;
+using System.Linq;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -53,7 +54,7 @@ public class ExternalLoginModel : PageModel
     ///     directly from your code. This API may change or be removed in future releases.
     /// </summary>
     [BindProperty]
-    public InputModel Input { get; set; } = default!;
+    public InputModel Input { get; set; } = new();
 
     /// <summary>
     ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
@@ -91,59 +92,71 @@ public class ExternalLoginModel : PageModel
         
     public IActionResult OnGet() => RedirectToPage("./Login");
 
-    public IActionResult OnPost(string provider, string? returnUrl = null)
+    public async Task<IActionResult> OnPostAsync(string provider, string? returnUrl = null, bool isArtist = false)
     {
-        // Request a redirect to the external login provider.
-        var redirectUrl = Url.Page("./ExternalLogin", pageHandler: "Callback", values: new { returnUrl });
+        var schemes = await _signInManager.GetExternalAuthenticationSchemesAsync();
+        if (!schemes.Any(scheme => scheme.Name == provider))
+            return RedirectToEntryPage(isArtist, "That external sign-in provider is not available.");
+
+        returnUrl = isArtist
+            ? Url.Page("./ArtistLogin", pageHandler: "Complete")
+            : Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/");
+        var redirectUrl = Url.Page("./ExternalLogin", pageHandler: "Callback", values: new { returnUrl, isArtist });
         var properties = _signInManager.ConfigureExternalAuthenticationProperties(provider, redirectUrl);
         return new ChallengeResult(provider, properties);
     }
 
-    public async Task<IActionResult> OnGetCallbackAsync(string? returnUrl = null, string? remoteError = null)
+    public async Task<IActionResult> OnGetCallbackAsync(string? returnUrl = null, string? remoteError = null, bool isArtist = false)
     {
-        returnUrl = returnUrl ?? Url.Content("~/");
+        returnUrl = isArtist
+            ? Url.Page("./ArtistLogin", pageHandler: "Complete")
+            : Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/");
         if (remoteError != null)
         {
-            ErrorMessage = $"Error from external provider: {remoteError}";
-            return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+            _logger.LogWarning("External sign-in failed: {RemoteError}", remoteError);
+            return RedirectToEntryPage(isArtist, "The external sign-in could not be completed.");
         }
         var info = await _signInManager.GetExternalLoginInfoAsync();
         if (info == null)
         {
-            ErrorMessage = "Error loading external login information.";
-            return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+            return RedirectToEntryPage(isArtist, "Error loading external login information.");
         }
 
         // Sign in the user with this external login provider if the user already has a login.
-        var result = await _signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: true);
+        var result = await _signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: false);
         if (result.Succeeded)
         {
             _logger.LogInformation("{Name} logged in with {LoginProvider} provider.", info.Principal.Identity?.Name, info.LoginProvider);
             return LocalRedirect(returnUrl);
         }
+        if (result.RequiresTwoFactor)
+        {
+            return RedirectToPage("./LoginWith2fa", new { ReturnUrl = returnUrl, RememberMe = false });
+        }
         if (result.IsLockedOut)
         {
             return RedirectToPage("./Lockout");
         }
-        else
-        {
-            // If the user does not have an account, then ask the user to create an account.
-            ReturnUrl = returnUrl;
-            ProviderDisplayName = info.ProviderDisplayName;
-            if (info.Principal.HasClaim(c => c.Type == ClaimTypes.Email))
-            {
-                Input = new InputModel
-                {
-                    Email = info.Principal.FindFirstValue(ClaimTypes.Email)!
-                };
-            }
-            return Page();
-        }
+
+        if (isArtist)
+            return RedirectToEntryPage(true, "This provider is not linked to an artist account. Use artist sign-in or create an artist account.");
+
+        var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(email))
+            return RedirectToEntryPage(false, "This provider did not supply an email address. Please use another sign-in method.");
+
+        if (await _userManager.FindByEmailAsync(email) is not null)
+            return RedirectToEntryPage(false, "An account already uses this email. Sign in first, then link the provider in Settings > Security > Manage.");
+
+        ReturnUrl = returnUrl;
+        ProviderDisplayName = info.ProviderDisplayName;
+        Input = new InputModel { Email = email };
+        return Page();
     }
 
     public async Task<IActionResult> OnPostConfirmationAsync(string? returnUrl = null)
     {
-        returnUrl = returnUrl ?? Url.Content("~/");
+        returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/");
         // Get the information about the user from the external login provider
         var info = await _signInManager.GetExternalLoginInfoAsync();
         if (info == null)
@@ -152,9 +165,20 @@ public class ExternalLoginModel : PageModel
             return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
         }
 
+        var externalEmail = info.Principal.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(externalEmail)
+            || !string.Equals(Input.Email?.Trim(), externalEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            ModelState.AddModelError(nameof(Input.Email), "Use the email address verified by your external provider.");
+        }
+
         if (ModelState.IsValid)
         {
             var user = CreateUser();
+            var displayName = info.Principal.FindFirstValue(ClaimTypes.Name)?.Trim();
+            user.FullName = string.IsNullOrWhiteSpace(displayName)
+                ? Input.Email[..Input.Email.IndexOf('@')]
+                : displayName[..Math.Min(displayName.Length, 100)];
 
             await _userStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
             await _emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
@@ -205,6 +229,12 @@ public class ExternalLoginModel : PageModel
         ProviderDisplayName = info.ProviderDisplayName;
         ReturnUrl = returnUrl;
         return Page();
+    }
+
+    private IActionResult RedirectToEntryPage(bool isArtist, string errorMessage)
+    {
+        ErrorMessage = errorMessage;
+        return isArtist ? RedirectToPage("./ArtistLogin") : RedirectToPage("./Login");
     }
 
     private ApplicationUser CreateUser()

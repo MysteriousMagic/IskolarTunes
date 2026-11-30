@@ -85,6 +85,13 @@ public class ExternalLoginsModel : PageModel
             return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
         }
 
+        var logins = await _userManager.GetLoginsAsync(user);
+        if (!await _userManager.HasPasswordAsync(user) && logins.Count <= 1)
+        {
+            StatusMessage = "Add a password first.";
+            return RedirectToPage();
+        }
+
         var result = await _userManager.RemoveLoginAsync(user, loginProvider, providerKey);
         if (!result.Succeeded)
         {
