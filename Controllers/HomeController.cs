@@ -55,11 +55,41 @@ namespace IskolarTunes.Controllers
             }
 
             var prefs = await _settings.GetAllAsync(userId!);
-            var ranked = await Project(all, userId, since)
-                .Where(x => x.WeeklyPlays > 0)
-                .OrderByDescending(x => x.WeeklyPlays)
-                .ThenByDescending(x => x.LikeCount)
+            var weeklyPlays = _context.TrackPlays.AsNoTracking()
+                .Where(play => play.PlayedAt >= since)
+                .GroupBy(play => play.TrackId)
+                .Select(group => new { TrackId = group.Key, Count = group.Count() });
+            var likeCounts = await _context.TrackLikes.AsNoTracking()
+                .GroupBy(like => like.TrackId)
+                .Select(group => new { TrackId = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(group => group.TrackId, group => group.Count);
+
+            var ranked = await (
+                from track in all
+                join plays in weeklyPlays on track.Id equals plays.TrackId
+                select new HomeTrackViewModel
+                {
+                    Id = track.Id,
+                    Title = track.Title,
+                    ArtistId = track.UploaderId,
+                    ArtistName = track.Uploader!.FullName,
+                    College = track.Uploader!.College,
+                    Genre = track.Genre,
+                    HasCover = track.CoverImagePath != null,
+                    WeeklyPlays = plays.Count,
+                    LikedByMe = track.Likes.Any(like => like.UserId == userId)
+                })
                 .ToListAsync();
+
+            foreach (var track in ranked)
+            {
+                track.LikeCount = likeCounts.GetValueOrDefault(track.Id);
+            }
+
+            ranked = ranked
+                .OrderByDescending(track => track.WeeklyPlays)
+                .ThenByDescending(track => track.LikeCount)
+                .ToList();
 
             if (prefs["fair"] == "1")
             {

@@ -50,28 +50,51 @@
 
     async function loadWall() {
         var host = document.getElementById('dedicationsWall');
-        if (!host) return;
+        if (!host || host.dataset.loading === 'true') return;
 
         function showLoadError() {
-            host.textContent = 'Could not load dedications. Please refresh the page to try again.';
-            host.classList.add('it-muted');
+            host.replaceChildren();
+            var message = document.createElement('p');
+            message.className = 'it-muted';
+            message.textContent = 'Could not load dedications right now.';
+            var retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'it-link';
+            retry.textContent = 'Try again';
+            retry.addEventListener('click', loadWall, { once: true });
+            host.append(message, retry);
             announce('Could not load dedications right now.');
         }
 
         var url = host.getAttribute('data-wall-url');
         if (!url) { showLoadError(); return; }
 
+        var controller = new AbortController();
+        host.dataset.loading = 'true';
+        host.textContent = 'Loading dedications...';
+        var timeout = window.setTimeout(function () { controller.abort(); }, 8000);
         try {
-            var res = await fetch(url, { credentials: 'same-origin' });
+            var res = await fetch(url, {
+                credentials: 'same-origin',
+                redirect: 'manual',
+                signal: controller.signal
+            });
             if (handleSessionExpiry(res)) return;
             if (!res.ok) { showLoadError(); return; }
             host.innerHTML = await res.text();
         } catch (error) {
             showLoadError();
+        } finally {
+            window.clearTimeout(timeout);
+            host.dataset.loading = 'false';
         }
     }
 
-    document.addEventListener('DOMContentLoaded', loadWall);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', loadWall, { once: true });
+    } else {
+        loadWall();
+    }
 
     document.addEventListener('click', function (e) {
         var target = e.target instanceof Element ? e.target : null;
