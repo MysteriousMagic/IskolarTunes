@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using IskolarTunes.Data;
+using Microsoft.AspNetCore.Authentication;
 using IskolarTunes.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -35,11 +36,18 @@ public class ArtistRegisterModel : PageModel
     public InputModel Input { get; set; } = new();
 
     public IReadOnlyList<SelectListItem> Colleges { get; private set; } = Array.Empty<SelectListItem>();
+    public IList<AuthenticationScheme> ExternalLogins { get; private set; } = Array.Empty<AuthenticationScheme>();
+
+    [TempData]
+    public string? ErrorMessage { get; set; }
 
     public class InputModel
     {
         [Required, StringLength(60)]
         public string StageName { get; set; } = string.Empty;
+
+        [Required, StringLength(100, MinimumLength = 2)]
+        public string FullName { get; set; } = string.Empty;
 
         [Required, EmailAddress]
         public string Email { get; set; } = string.Empty;
@@ -52,22 +60,36 @@ public class ArtistRegisterModel : PageModel
         [Compare(nameof(Password))]
         public string? ConfirmPassword { get; set; }
 
-        [Required, StringLength(10)]
+        [Required, StringLength(100)]
         public string College { get; set; } = string.Empty;
+
+        [StringLength(100)]
+        public string? CollegeOther { get; set; }
 
         public bool RightsConfirmed { get; set; }
     }
 
-    public void OnGet() => PopulateColleges();
+    public async Task OnGetAsync()
+    {
+        PopulateColleges();
+        await LoadExternalLoginsAsync();
+        if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            ModelState.AddModelError(string.Empty, ErrorMessage);
+    }
 
     public async Task<IActionResult> OnPostAsync()
     {
         PopulateColleges();
+        await LoadExternalLoginsAsync();
         Input.StageName = Input.StageName?.Trim() ?? string.Empty;
+        Input.FullName = Input.FullName?.Trim() ?? string.Empty;
+        Input.CollegeOther = Input.CollegeOther?.Trim();
         if (!Colleges.Any(item => item.Value == Input.College))
-            ModelState.AddModelError(nameof(Input.College), "Choose a valid college.");
+            ModelState.AddModelError("Input.College", "Choose a valid college or department.");
+        else if (Input.College == IskolarTunes.Models.Colleges.Other && string.IsNullOrWhiteSpace(Input.CollegeOther))
+            ModelState.AddModelError("Input.CollegeOther", "Enter the name of your college or department.");
         if (!Input.RightsConfirmed)
-            ModelState.AddModelError(nameof(Input.RightsConfirmed), "Confirm that you own the rights to the music you upload.");
+            ModelState.AddModelError("Input.RightsConfirmed", "Confirm that you own the rights to the music you upload.");
 
         if (!ModelState.IsValid) return Page();
 
@@ -76,8 +98,13 @@ public class ArtistRegisterModel : PageModel
         {
             UserName = Input.Email,
             Email = Input.Email,
-            FullName = Input.StageName,
-            College = Input.College
+            FullName = Input.FullName,
+            College = Input.College switch
+            {
+                IskolarTunes.Models.Colleges.None => null,
+                IskolarTunes.Models.Colleges.Other => Input.CollegeOther,
+                _ => Input.College
+            }
         };
         var createResult = await _userManager.CreateAsync(user, Input.Password);
         if (!createResult.Succeeded)
@@ -100,7 +127,7 @@ public class ArtistRegisterModel : PageModel
         var profileResult = await _artists.CreatePendingProfileAsync(user.Id, Input.StageName);
         if (!profileResult.Ok)
         {
-            ModelState.AddModelError(nameof(Input.StageName), profileResult.Message!);
+            ModelState.AddModelError("Input.StageName", profileResult.Message!);
             await transaction.RollbackAsync();
             return Page();
         }
@@ -111,9 +138,13 @@ public class ArtistRegisterModel : PageModel
         return RedirectToPage("./ArtistPending");
     }
 
-    private void PopulateColleges() => Colleges = IskolarTunes.Models.Colleges.Choices
+    private void PopulateColleges() => Colleges = IskolarTunes.Models.Colleges.ArtistRegistrationChoices
         .Select(college => new SelectListItem(college, college))
+        .Prepend(new SelectListItem("Select your college or department", string.Empty))
         .ToArray();
+
+    private async Task LoadExternalLoginsAsync() =>
+        ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
 
     private void AddErrors(IdentityResult result)
     {

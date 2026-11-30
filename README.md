@@ -24,3 +24,18 @@ dotnet user-secrets set "Seed:AdminPassword" "<YOUR_STRONG_ADMIN_PASSWORD>"
 ```
 
 If either value is missing, the app logs a warning and skips admin account creation. Existing account passwords are never reset; promoting an existing non-admin account also requires the configured password to match that account. In Development only, startup also ensures three approved demo artists, five tracks with locally generated synthetic WAV audio, a demo listener, and three dedications. Demo accounts have no password and are content fixtures, not sign-in accounts. Generated audio stays under the ignored `PrivateUploads` directory. Notifications are not seeded yet because the notification data model has not been implemented.
+
+## External sign-in
+
+Google, Microsoft, and GitHub sign-in are enabled only when both credentials for that provider are configured. Store credentials in User Secrets locally (never in `appsettings.json` or source control):
+
+```powershell
+dotnet user-secrets set "Authentication:Google:ClientId" "<GOOGLE_CLIENT_ID>"
+dotnet user-secrets set "Authentication:Google:ClientSecret" "<GOOGLE_CLIENT_SECRET>"
+dotnet user-secrets set "Authentication:Microsoft:ClientId" "<MICROSOFT_CLIENT_ID>"
+dotnet user-secrets set "Authentication:Microsoft:ClientSecret" "<MICROSOFT_CLIENT_SECRET>"
+dotnet user-secrets set "Authentication:GitHub:ClientId" "<GITHUB_CLIENT_ID>"
+dotnet user-secrets set "Authentication:GitHub:ClientSecret" "<GITHUB_CLIENT_SECRET>"
+```
+
+Register each provider's callback URL using the application's HTTPS origin and its path: `/signin-google`, `/signin-microsoft`, or `/signin-github`. GitHub requests `read:user` and `user:email` to obtain a verified email. Google, Microsoft, and GitHub choices appear on listener and artist sign-in/sign-up forms; providers without configured credentials are shown as disabled. Listener OAuth sign-up creates a Listener account. Artist OAuth sign-up collects full name, stage name, college or department, and rights confirmation, then creates a pending Artist profile. Custom departments require the `ExpandUserCollegeDepartment` migration. Artist sign-in accepts only an external login already linked to an Artist account. Link or remove providers in Settings > Security > Manage; removing the sole sign-in method is refused until a password is set.

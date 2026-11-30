@@ -94,6 +94,10 @@
     <div class="st-ctl st-ctl-wide">
         <select class="st-in" data-pf="College" aria-label="College">
             <option value="">Not set</option>
+            @if (!string.IsNullOrWhiteSpace(Model.College) && !Colleges.Choices.Contains(Model.College, StringComparer.Ordinal))
+            {
+                <option value="@Model.College" selected>@Model.College</option>
+            }
             @foreach (var c in Colleges.Choices)
             {
                 <option value="@c" selected="@(c == Model.College)">@c</option>

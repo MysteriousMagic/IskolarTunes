@@ -3,6 +3,7 @@
 
 using System;
 using System.ComponentModel.DataAnnotations;
+using System.Linq;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -13,10 +14,12 @@ using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using IskolarTunes.Data;
+using IskolarTunes.Services;
 
 namespace IskolarTunes.Areas.Identity.Pages.Account;
 
@@ -29,6 +32,7 @@ public class ExternalLoginModel : PageModel
     private readonly IUserEmailStore<ApplicationUser> _emailStore;
     private readonly IEmailSender _emailSender;
     private readonly ApplicationDbContext _db;
+    private readonly ArtistAccountService _artists;
     private readonly ILogger<ExternalLoginModel> _logger;
 
     public ExternalLoginModel(
@@ -37,7 +41,8 @@ public class ExternalLoginModel : PageModel
         IUserStore<ApplicationUser> userStore,
         ILogger<ExternalLoginModel> logger,
         IEmailSender emailSender,
-        ApplicationDbContext db)
+        ApplicationDbContext db,
+        ArtistAccountService artists)
     {
         _signInManager = signInManager;
         _userManager = userManager;
@@ -46,6 +51,7 @@ public class ExternalLoginModel : PageModel
         _logger = logger;
         _emailSender = emailSender;
         _db = db;
+        _artists = artists;
     }
 
     /// <summary>
@@ -53,7 +59,7 @@ public class ExternalLoginModel : PageModel
     ///     directly from your code. This API may change or be removed in future releases.
     /// </summary>
     [BindProperty]
-    public InputModel Input { get; set; } = default!;
+    public InputModel Input { get; set; } = new();
 
     /// <summary>
     ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
@@ -66,6 +72,10 @@ public class ExternalLoginModel : PageModel
     ///     directly from your code. This API may change or be removed in future releases.
     /// </summary>
     public string? ReturnUrl { get; set; }
+
+    public bool IsArtistRegistration { get; private set; }
+
+    public IReadOnlyList<SelectListItem> Colleges { get; private set; } = Array.Empty<SelectListItem>();
 
     /// <summary>
     ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
@@ -87,90 +97,182 @@ public class ExternalLoginModel : PageModel
         [Required]
         [EmailAddress]
         public string Email { get; set; } = default!;
+
+        [StringLength(60)]
+        public string? StageName { get; set; }
+
+        [StringLength(100)]
+        public string? FullName { get; set; }
+
+        [StringLength(100)]
+        public string? College { get; set; }
+
+        [StringLength(100)]
+        public string? CollegeOther { get; set; }
+
+        public bool RightsConfirmed { get; set; }
     }
-        
+
     public IActionResult OnGet() => RedirectToPage("./Login");
 
-    public IActionResult OnPost(string provider, string? returnUrl = null)
+    public async Task<IActionResult> OnPostAsync(string provider, string? returnUrl = null, bool isArtist = false, bool isRegistration = false)
     {
-        // Request a redirect to the external login provider.
-        var redirectUrl = Url.Page("./ExternalLogin", pageHandler: "Callback", values: new { returnUrl });
+        var schemes = await _signInManager.GetExternalAuthenticationSchemesAsync();
+        if (!schemes.Any(scheme => scheme.Name == provider))
+            return RedirectToEntryPage(isArtist, "That external sign-in provider is not available.", isRegistration);
+
+        isRegistration &= isArtist;
+        returnUrl = isArtist
+            ? Url.Page("./ArtistLogin", pageHandler: "Complete")
+            : Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/");
+        var redirectUrl = Url.Page("./ExternalLogin", pageHandler: "Callback", values: new { returnUrl, isArtist, isRegistration });
         var properties = _signInManager.ConfigureExternalAuthenticationProperties(provider, redirectUrl);
         return new ChallengeResult(provider, properties);
     }
 
-    public async Task<IActionResult> OnGetCallbackAsync(string? returnUrl = null, string? remoteError = null)
+    public async Task<IActionResult> OnGetCallbackAsync(string? returnUrl = null, string? remoteError = null, bool isArtist = false, bool isRegistration = false)
     {
-        returnUrl = returnUrl ?? Url.Content("~/");
+        isRegistration &= isArtist;
+        returnUrl = isArtist
+            ? Url.Page("./ArtistLogin", pageHandler: "Complete")
+            : Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/");
         if (remoteError != null)
         {
-            ErrorMessage = $"Error from external provider: {remoteError}";
-            return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+            _logger.LogWarning("External sign-in failed: {RemoteError}", remoteError);
+            return RedirectToEntryPage(isArtist, "The external sign-in could not be completed.", isRegistration);
         }
         var info = await _signInManager.GetExternalLoginInfoAsync();
         if (info == null)
         {
-            ErrorMessage = "Error loading external login information.";
-            return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+            return RedirectToEntryPage(isArtist, "Error loading external login information.", isRegistration);
         }
 
-        // Sign in the user with this external login provider if the user already has a login.
-        var result = await _signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: true);
+        var result = await _signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: false);
         if (result.Succeeded)
         {
             _logger.LogInformation("{Name} logged in with {LoginProvider} provider.", info.Principal.Identity?.Name, info.LoginProvider);
             return LocalRedirect(returnUrl);
         }
+        if (result.RequiresTwoFactor)
+        {
+            return RedirectToPage("./LoginWith2fa", new { ReturnUrl = returnUrl, RememberMe = false });
+        }
         if (result.IsLockedOut)
         {
             return RedirectToPage("./Lockout");
         }
-        else
-        {
-            // If the user does not have an account, then ask the user to create an account.
-            ReturnUrl = returnUrl;
-            ProviderDisplayName = info.ProviderDisplayName;
-            if (info.Principal.HasClaim(c => c.Type == ClaimTypes.Email))
-            {
-                Input = new InputModel
-                {
-                    Email = info.Principal.FindFirstValue(ClaimTypes.Email)!
-                };
-            }
-            return Page();
-        }
+
+        if (isArtist && !isRegistration)
+            return RedirectToEntryPage(true, "This provider is not linked to an artist account. Use artist sign-in or create an artist account.");
+
+        var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(email))
+            return RedirectToEntryPage(isArtist, "This provider did not supply an email address. Please use another sign-in method.", isRegistration);
+
+        if (await _userManager.FindByEmailAsync(email) is not null)
+            return RedirectToEntryPage(isArtist,
+                "An account already uses this email. Sign in first, then link the provider in Settings > Security > Manage.",
+                isRegistration);
+
+        ReturnUrl = returnUrl;
+        ProviderDisplayName = info.ProviderDisplayName;
+        IsArtistRegistration = isRegistration;
+        if (isRegistration)
+            PopulateColleges();
+        Input = new InputModel { Email = email };
+        return Page();
     }
 
-    public async Task<IActionResult> OnPostConfirmationAsync(string? returnUrl = null)
+    public async Task<IActionResult> OnPostConfirmationAsync(string? returnUrl = null, bool isArtist = false)
     {
-        returnUrl = returnUrl ?? Url.Content("~/");
-        // Get the information about the user from the external login provider
+        IsArtistRegistration = isArtist;
+        returnUrl = isArtist
+            ? Url.Page("./ArtistLogin", pageHandler: "Complete")
+            : Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/");
         var info = await _signInManager.GetExternalLoginInfoAsync();
         if (info == null)
         {
             ErrorMessage = "Error loading external login information during confirmation.";
-            return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+            return RedirectToEntryPage(isArtist, ErrorMessage, isArtist);
+        }
+
+        var externalEmail = info.Principal.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(externalEmail)
+            || !string.Equals(Input.Email?.Trim(), externalEmail, StringComparison.OrdinalIgnoreCase))
+            ModelState.AddModelError("Input.Email", "Use the email address verified by your external provider.");
+
+        string? college = null;
+        if (isArtist)
+        {
+            Input.StageName = Input.StageName?.Trim();
+            Input.FullName = Input.FullName?.Trim();
+            Input.CollegeOther = Input.CollegeOther?.Trim();
+            if (string.IsNullOrWhiteSpace(Input.StageName))
+                ModelState.AddModelError("Input.StageName", "Enter your stage name.");
+            if (string.IsNullOrWhiteSpace(Input.FullName) || Input.FullName.Length < 2)
+                ModelState.AddModelError("Input.FullName", "Enter your full name.");
+            if (!IsValidArtistCollege(Input.College))
+                ModelState.AddModelError("Input.College", "Choose a valid college or department.");
+            else if (Input.College == IskolarTunes.Models.Colleges.Other && string.IsNullOrWhiteSpace(Input.CollegeOther))
+                ModelState.AddModelError("Input.CollegeOther", "Enter the name of your college or department.");
+            if (!Input.RightsConfirmed)
+                ModelState.AddModelError("Input.RightsConfirmed", "Confirm that you own the rights to the music you upload.");
+
+            college = Input.College switch
+            {
+                IskolarTunes.Models.Colleges.None => null,
+                IskolarTunes.Models.Colleges.Other => Input.CollegeOther,
+                _ => Input.College
+            };
+            PopulateColleges();
         }
 
         if (ModelState.IsValid)
         {
-            var user = CreateUser();
-
-            await _userStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
-            await _emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
-
-            await using var transaction = await _db.Database.BeginTransactionAsync();
-            var result = await _userManager.CreateAsync(user);
-            if (result.Succeeded)
+            if (await _userManager.FindByEmailAsync(externalEmail!) is not null)
             {
-                result = await _userManager.AddToRoleAsync(user, RoleNames.Listener);
+                ModelState.AddModelError(string.Empty, "An account already uses this email. Sign in first, then link the provider in Settings > Security > Manage.");
+            }
+            else
+            {
+                var user = CreateUser();
+                var displayName = info.Principal.FindFirstValue(ClaimTypes.Name)?.Trim();
+                user.FullName = isArtist
+                    ? Input.FullName!.Trim()
+                    : string.IsNullOrWhiteSpace(displayName)
+                        ? Input.Email[..Input.Email.IndexOf('@')]
+                        : displayName[..Math.Min(displayName.Length, 100)];
+                user.College = college;
+
+                await _userStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
+                await _emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
+
+                await using var transaction = await _db.Database.BeginTransactionAsync();
+                var result = await _userManager.CreateAsync(user);
+                if (result.Succeeded)
+                    result = await _userManager.AddToRoleAsync(user, RoleNames.Listener);
+                if (result.Succeeded && isArtist)
+                    result = await _userManager.AddToRoleAsync(user, RoleNames.Artist);
                 if (result.Succeeded)
                     result = await _userManager.AddLoginAsync(user, info);
+
+                if (result.Succeeded && isArtist)
+                {
+                    var profileResult = await _artists.CreatePendingProfileAsync(user.Id, Input.StageName);
+                    if (!profileResult.Ok)
+                    {
+                        ModelState.AddModelError("Input.StageName", profileResult.Message!);
+                        await transaction.RollbackAsync();
+                        ProviderDisplayName = info.ProviderDisplayName;
+                        ReturnUrl = returnUrl;
+                        return Page();
+                    }
+                }
 
                 if (result.Succeeded)
                 {
                     await transaction.CommitAsync();
-                    _logger.LogInformation("User created an account using {Name} provider.", info.LoginProvider);
+                    _logger.LogInformation("User created an {AccountType} account using {Name} provider.", isArtist ? "artist" : "listener", info.LoginProvider);
 
                     var userId = await _userManager.GetUserIdAsync(user);
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
@@ -184,27 +286,38 @@ public class ExternalLoginModel : PageModel
                     await _emailSender.SendEmailAsync(Input.Email, "Confirm your email",
                         $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.");
 
-                    // If account confirmation is required, we need to show the link if we don't have a real email sender
                     if (_userManager.Options.SignIn.RequireConfirmedAccount)
-                    {
                         return RedirectToPage("./RegisterConfirmation", new { Email = Input.Email });
-                    }
 
                     await _signInManager.SignInAsync(user, isPersistent: false, info.LoginProvider);
-                    return LocalRedirect(returnUrl);
+                    return isArtist ? RedirectToPage("./ArtistPending") : LocalRedirect(returnUrl);
                 }
 
                 await transaction.RollbackAsync();
-            }
-            foreach (var error in result.Errors)
-            {
-                ModelState.AddModelError(string.Empty, error.Description);
+                foreach (var error in result.Errors)
+                    ModelState.AddModelError(string.Empty, error.Description);
             }
         }
 
         ProviderDisplayName = info.ProviderDisplayName;
         ReturnUrl = returnUrl;
         return Page();
+    }
+
+    private static bool IsValidArtistCollege(string? college) =>
+        IskolarTunes.Models.Colleges.ArtistRegistrationChoices.Contains(college, StringComparer.Ordinal);
+
+    private void PopulateColleges() => Colleges = IskolarTunes.Models.Colleges.ArtistRegistrationChoices
+        .Select(college => new SelectListItem(college, college))
+        .Prepend(new SelectListItem("Select your college or department", string.Empty))
+        .ToArray();
+
+    private IActionResult RedirectToEntryPage(bool isArtist, string errorMessage, bool isRegistration = false)
+    {
+        ErrorMessage = errorMessage;
+        return isArtist
+            ? isRegistration ? RedirectToPage("./ArtistRegister") : RedirectToPage("./ArtistLogin")
+            : RedirectToPage("./Login");
     }
 
     private ApplicationUser CreateUser()

@@ -31,6 +31,8 @@ public class ArtistLoginModel : PageModel
     [BindProperty]
     public InputModel Input { get; set; } = new();
 
+    public IList<AuthenticationScheme> ExternalLogins { get; private set; } = Array.Empty<AuthenticationScheme>();
+
     [TempData]
     public string? ErrorMessage { get; set; }
 
@@ -50,10 +52,12 @@ public class ArtistLoginModel : PageModel
         if (!string.IsNullOrWhiteSpace(ErrorMessage))
             ModelState.AddModelError(string.Empty, ErrorMessage);
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        await LoadExternalLoginsAsync();
     }
 
     public async Task<IActionResult> OnPostAsync()
     {
+        await LoadExternalLoginsAsync();
         if (!ModelState.IsValid) return Page();
 
         var result = await _signInManager.PasswordSignInAsync(
@@ -98,6 +102,11 @@ public class ArtistLoginModel : PageModel
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return RedirectToPage("./ArtistLogin");
         return await CompleteArtistSignInAsync(user);
+    }
+
+    private async Task LoadExternalLoginsAsync()
+    {
+        ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
     }
 
     private async Task<IActionResult> CompleteArtistSignInAsync(ApplicationUser? user = null)

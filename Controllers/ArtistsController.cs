@@ -91,11 +91,15 @@ public class ArtistsController : Controller
             return RedirectToPage("/Account/ArtistPending", new { area = "Identity" });
         if (status != null) return Forbid();
 
-        ViewBag.Colleges = new SelectList(Colleges.Choices, Colleges.ForTrackMetadata(user.College));
+        var collegeChoice = user.College == null
+            ? string.Empty
+            : Colleges.Choices.Contains(user.College, StringComparer.Ordinal) ? user.College : Colleges.Other;
+        ViewBag.Colleges = ArtistCollegeChoices(collegeChoice);
         return View(new ArtistBecomeViewModel
         {
             StageName = user.FullName,
-            College = Colleges.ForTrackMetadata(user.College)
+            College = collegeChoice,
+            CollegeOther = collegeChoice == Colleges.Other ? user.College : null
         });
     }
 
@@ -112,12 +116,15 @@ public class ArtistsController : Controller
         if (status != null) return Forbid();
 
         model.StageName = model.StageName?.Trim() ?? string.Empty;
-        if (!Colleges.Choices.Contains(model.College, StringComparer.Ordinal))
-            ModelState.AddModelError(nameof(model.College), "Choose a valid college.");
+        model.CollegeOther = model.CollegeOther?.Trim();
+        if (!Colleges.ArtistRegistrationChoices.Contains(model.College, StringComparer.Ordinal))
+            ModelState.AddModelError(nameof(model.College), "Choose a valid college or department.");
+        else if (model.College == Colleges.Other && string.IsNullOrWhiteSpace(model.CollegeOther))
+            ModelState.AddModelError(nameof(model.CollegeOther), "Enter the name of your college or department.");
         if (!model.RightsConfirmed)
             ModelState.AddModelError(nameof(model.RightsConfirmed), "Confirm that you own the rights to the music you upload.");
 
-        ViewBag.Colleges = new SelectList(Colleges.Choices, model.College);
+        ViewBag.Colleges = ArtistCollegeChoices(model.College);
         if (!ModelState.IsValid) return View(model);
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -138,7 +145,12 @@ public class ArtistsController : Controller
             return View(model);
         }
 
-        user.College = model.College;
+        user.College = model.College switch
+        {
+            Colleges.None => null,
+            Colleges.Other => model.CollegeOther,
+            _ => model.College
+        };
         var updateResult = await _userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
         {
@@ -151,4 +163,10 @@ public class ArtistsController : Controller
         await transaction.CommitAsync();
         return RedirectToPage("/Account/ArtistPending", new { area = "Identity" });
     }
+
+    private static IReadOnlyList<SelectListItem> ArtistCollegeChoices(string? selected = null) =>
+        new[] { new SelectListItem("Select your college or department", string.Empty, string.IsNullOrEmpty(selected)) }
+            .Concat(Colleges.ArtistRegistrationChoices.Select(college =>
+                new SelectListItem(college, college, college == selected)))
+            .ToArray();
 }

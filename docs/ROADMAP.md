@@ -71,7 +71,7 @@ Rules for wording:
 - Genres table, release types, track visibility, explicit flag, college on tracks, rights confirmation.
 - Library page, folders, follows, notifications, listener profile page, search results page, collections page, catalogues page.
 - Player that keeps playing while the user navigates (no partial navigation yet), journey player, player panel.
-- Google and Microsoft sign-in (not configured in `Program.cs`), seed data, automated tests.
+- External sign-in for Google, Microsoft, and GitHub; each provider still requires credentials configured outside source control. Seed data and automated tests are also present.
 - Two settings are still "Coming soon": `actv` (Share listening activity) and `expl` (Allow explicit content).
 - The full responsive/accessibility pass (`feature/ui-polish`, section 8) — deferred until the pages it covers exist.
 
@@ -253,13 +253,13 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 - Sample audio must be self-made or royalty-free, named after the tracks. **Never seed copyrighted songs.**
 
 #### `feature/external-login`
-**Goal:** "Google" and "Microsoft" sign-in. **FSD:** FS-AUTH-06, US-014 (Should).
-- Packages `Microsoft.AspNetCore.Authentication.Google` and `Microsoft.AspNetCore.Authentication.MicrosoftAccount`. Register each provider **only if its ClientId exists in configuration**. Keys in user-secrets.
-- Callback paths `/signin-google` and `/signin-microsoft` must be registered in each provider console.
-- First-time users get an account (display name from the provider, role `Listener`). If the provider fails or is cancelled, show an error and stay on the sign-in screen.
-- Buttons use the FSD text "Or sign in with" / "Or sign up with". No Apple sign-in.
-- Settings > Account linked accounts: turning one off is refused if it is the only way to sign in: "Add a password first."
-- The CSP `form-action 'self'` may block the redirect to the provider in some browsers. If it does, add the provider hosts to `form-action` in that branch.
+**Goal:** Google, Microsoft, and GitHub external sign-in. **FSD:** FS-AUTH-06, US-014 (Should), with GitHub added by request.
+- Register each provider only when both client credentials exist in configuration; keep all credentials in User Secrets or deployment secrets. Google and Microsoft use their ASP.NET Core authentication packages; GitHub uses the OAuth handler and its `user:email` API to obtain a verified email.
+- Register callback paths `/signin-google`, `/signin-microsoft`, and `/signin-github` with each provider.
+- Listener external sign-up creates a Listener account and uses the provider display name. Artist external sign-up collects full name, stage name, college/department, and rights confirmation, then creates a pending Artist profile. Artist sign-in supports already-linked external accounts only.
+- Show Google, Microsoft, and GitHub on all listener and artist sign-in/sign-up forms; clearly disable providers without credentials. If a provider fails or is cancelled, return to the appropriate page with an error. Buttons use the FSD text "Or sign in with" / "Or sign up with". No Apple sign-in.
+- Settings > Security linked accounts: removing the only external login is refused unless a password has been set: "Add a password first."
+- The CSP `form-action 'self'` permits same-origin form submission to the authentication endpoints; verify the subsequent provider redirect in the target browsers before changing CSP.
 
 ### B. Artist side
 

@@ -61,8 +61,8 @@ public class ProfileService
             return [new FieldError("FullName", "Use 2 to 100 characters for your name.")];
 
         var college = Clean(input.College);
-        if (college != null && !Colleges.Choices.Contains(college))
-            errors.Add(new FieldError("College", "Choose a college from the list."));
+        if (college?.Length > 100)
+            errors.Add(new FieldError("College", "Use at most 100 characters for your college or department."));
 
         if (input.Birthdate is { } b && (b.Year < 1900 || b > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1))))
             errors.Add(new FieldError("Birthdate", "Enter a real birthdate."));

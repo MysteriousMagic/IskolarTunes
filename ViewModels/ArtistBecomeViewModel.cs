@@ -7,8 +7,11 @@ public class ArtistBecomeViewModel
     [Required, StringLength(60)]
     public string StageName { get; set; } = string.Empty;
 
-    [Required, StringLength(10)]
-    public string College { get; set; } = Colleges.Other;
+    [Required, StringLength(100)]
+    public string College { get; set; } = string.Empty;
 
-    public bool RightsConfirmed { get; set; }
+    [StringLength(100)]
+    public string? CollegeOther { get; set; }
+
+    public bool RightsConfirmed { get; set;}
 }

@@ -3,6 +3,10 @@
 @{
     ViewData["Title"] = "New artist account";
     Layout = "_AuthLayout";
+    ViewData["ExternalHeading"] = "Or sign up with";
+    ViewData["ExternalIsArtist"] = true;
+    ViewData["ExternalIsRegistration"] = true;
+    ViewData["ReturnUrl"] = Url.Page("./ArtistLogin", pageHandler: "Complete");
 }
 
 <div class="it-auth-card">
@@ -24,12 +28,21 @@
             <span asp-validation-for="Input.StageName" class="it-auth-err"></span>
         </div>
         <div class="it-auth-field">
+            <input asp-for="Input.FullName" class="it-auth-in" autocomplete="name" aria-label="Full name" placeholder="Full name" />
+            <span asp-validation-for="Input.FullName" class="it-auth-err"></span>
+        </div>
+        <div class="it-auth-field">
             <input asp-for="Input.Email" type="email" class="it-auth-in" autocomplete="email" aria-label="Email" placeholder="Email" />
             <span asp-validation-for="Input.Email" class="it-auth-err"></span>
         </div>
         <div class="it-auth-field">
-            <select asp-for="Input.College" asp-items="Model.Colleges" class="it-auth-in" aria-label="College"></select>
+            <label asp-for="Input.College" class="visually-hidden">College or department</label>
+            <select asp-for="Input.College" asp-items="Model.Colleges" class="it-auth-in" aria-label="College or department" aria-controls="college-other-field"></select>
             <span asp-validation-for="Input.College" class="it-auth-err"></span>
+        </div>
+        <div id="college-other-field" class="it-auth-field" hidden>
+            <input asp-for="Input.CollegeOther" class="it-auth-in" aria-label="Specify your college or department" placeholder="Specify your college or department" />
+            <span asp-validation-for="Input.CollegeOther" class="it-auth-err"></span>
         </div>
         <div class="it-auth-field">
             <input asp-for="Input.Password" type="password" class="it-auth-in" autocomplete="new-password" aria-label="Password" placeholder="Password" />
@@ -47,9 +60,25 @@
         <button type="submit" class="it-auth-go">Create artist account</button>
     </form>
 
+    <partial name="_ExternalLoginButtons" model="Model.ExternalLogins" />
+
     <a class="it-auth-link" asp-page="/Account/ArtistLogin">Already an artist? Sign in</a>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const college = document.getElementById('Input_College');
+            const otherField = document.getElementById('college-other-field');
+            const otherInput = document.getElementById('Input_CollegeOther');
+            const updateCollegeOther = () => {
+                const isOther = college.value === 'Other';
+                otherField.hidden = !isOther;
+                otherInput.required = isOther;
+            };
+            college.addEventListener('change', updateCollegeOther);
+            updateCollegeOther();
+        })();
+    </script>
 }
