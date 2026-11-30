@@ -374,7 +374,7 @@ public class TracksController : Controller
         int read;
         await using (var stream = file.OpenReadStream())
         {
-            read = await stream.ReadAsync(header, 0, header.Length);
+            read = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
         }
 
         if (!HasValidSignature(ext, header, read))
@@ -391,12 +391,13 @@ public class TracksController : Controller
 
         return ext switch
         {
-            ".mp3" => Ascii(0, "ID3") || (h[0] == 0xFF && (h[1] & 0xE0) == 0xE0),
+            ".mp3" => (len >= 10 && Ascii(0, "ID3")) || (h[0] == 0xFF && (h[1] & 0xE0) == 0xE0),
             ".wav" => Ascii(0, "RIFF") && Ascii(8, "WAVE"),
             ".ogg" => Ascii(0, "OggS"),
             ".m4a" => Ascii(4, "ftyp"),
             ".jpg" or ".jpeg" => h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF,
-            ".png" => h[0] == 0x89 && h[1] == 0x50 && h[2] == 0x4E && h[3] == 0x47,
+            ".png" => h[0] == 0x89 && h[1] == 0x50 && h[2] == 0x4E && h[3] == 0x47 &&
+                      h[4] == 0x0D && h[5] == 0x0A && h[6] == 0x1A && h[7] == 0x0A,
             ".webp" => Ascii(0, "RIFF") && Ascii(8, "WEBP"),
             _ => false
         };
