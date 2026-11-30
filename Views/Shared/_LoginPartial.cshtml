@@ -23,10 +23,14 @@
         <ul class="dropdown-menu dropdown-menu-end it-menu">
             <li class="it-menu-head">@display</li>
             <li><a class="dropdown-item" asp-area="" asp-controller="Settings" asp-action="Index">Settings</a></li>
+            @if (User.IsInRole(RoleNames.Admin))
+            {
+                <li><a class="dropdown-item" asp-controller="Admin" asp-action="Artists">Admin console</a></li>
+            }
             @if (appUser != null && await UserManager.IsInRoleAsync(appUser, RoleNames.Artist))
             {
                 var artistStatus = await ArtistAccounts.GetStatusAsync(appUser.Id);
-                if (artistStatus == ArtistStatus.Pending)
+                if (artistStatus is ArtistStatus.Pending or ArtistStatus.Rejected)
                 {
                     <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/ArtistPending">Artist application status</a></li>
                 }

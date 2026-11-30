@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130080851_AddArtistAccounts";
+    public override string LastMigrationId => "20261130083542_AddAdminConsole";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -145,6 +145,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsVerified")
                     .HasColumnType("bit");
 
+                b.Property<string>("ReviewNote")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
                 b.Property<string>("StageName")
                     .IsRequired()
                     .HasMaxLength(60)
@@ -237,6 +241,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("ReporterUserId")
                     .HasColumnType("nvarchar(450)");
+
+                b.Property<int>("Status")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(0);
 
                 b.HasKey("Id");
 
@@ -358,6 +367,44 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OwnerId");
 
                 b.ToTable("Releases");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.TakedownReport", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<string>("ReporterUserId")
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<int>("Status")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(0);
+
+                b.Property<int?>("TrackId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedAt");
+
+                b.HasIndex("ReporterUserId");
+
+                b.HasIndex("TrackId");
+
+                b.ToTable("TakedownReports");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.Track", b =>
@@ -826,6 +873,23 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Owner");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.TakedownReport", b =>
+            {
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "Reporter")
+                    .WithMany()
+                    .HasForeignKey("ReporterUserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("IskolarTunes.Models.Track", "Track")
+                    .WithMany()
+                    .HasForeignKey("TrackId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Reporter");
+
+                b.Navigation("Track");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.Track", b =>

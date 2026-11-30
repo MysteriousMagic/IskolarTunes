@@ -22,6 +22,12 @@ public class ArtistAccountService
         .Select(profile => (ArtistStatus?)profile.Status)
         .SingleOrDefaultAsync();
 
+    public Task<string?> GetReviewNoteAsync(string userId) => _db.ArtistProfiles
+        .AsNoTracking()
+        .Where(profile => profile.UserId == userId)
+        .Select(profile => profile.ReviewNote)
+        .SingleOrDefaultAsync();
+
     public async Task<ArtistProfileResult> CreatePendingProfileAsync(string userId, string? stageName)
     {
         stageName = stageName?.Trim();

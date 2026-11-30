@@ -14,6 +14,10 @@ public class ArtistProfile
     public string StageName { get; set; } = string.Empty;
 
     public ArtistStatus Status { get; set; } = ArtistStatus.Pending;
+
+    [StringLength(300)]
+    public string? ReviewNote { get; set; }
+
     public bool IsVerified { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

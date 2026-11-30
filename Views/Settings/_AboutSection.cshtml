@@ -1,4 +1,5 @@
-﻿@{
+﻿@model IskolarTunes.ViewModels.SettingsViewModel
+@{
     var version = typeof(IskolarTunes.Controllers.SettingsController).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
 }
 
@@ -14,4 +15,43 @@
 <div class="st-row" data-search="privacy policy">
     <div class="st-row-text"><div class="st-row-title">Privacy policy</div><div class="st-row-desc">How your information is handled.</div></div>
     <div class="st-ctl"><a class="it-pill it-pill-ghost" asp-controller="Home" asp-action="Privacy">Read</a></div>
+</div>
+
+<div class="st-row st-col" data-search="copyright takedown report content track">
+    <div class="st-row-text">
+        <div class="st-row-title">Copyright and takedown</div>
+        <div class="st-row-desc">Report a track that may infringe rights or violate our content rules.</div>
+    </div>
+    @if (TempData["Success"] is string success)
+    {
+        <div class="alert alert-success w-100 mb-0" role="status">@success</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger w-100 mb-0" role="alert">@error</div>
+    }
+    @if (Model.ReportableTracks.Count == 0)
+    {
+        <p class="st-row-desc">There are no public tracks to report right now.</p>
+    }
+    else
+    {
+        <form asp-controller="Settings" asp-action="ReportContent" method="post" class="w-100">
+            <div class="mb-3">
+                <label for="reportTrackId" class="form-label">Track</label>
+                <select id="reportTrackId" name="trackId" class="form-select" required>
+                    <option value="">Choose a public track</option>
+                    @foreach (var track in Model.ReportableTracks)
+                    {
+                        <option value="@track.Id">@track.Title — @track.ArtistName</option>
+                    }
+                </select>
+            </div>
+            <div class="mb-3">
+                <label for="reportReason" class="form-label">Reason</label>
+                <textarea id="reportReason" name="reason" class="form-control" maxlength="300" rows="3" required></textarea>
+            </div>
+            <button type="submit" class="it-pill">Submit report</button>
+        </form>
+    }
 </div>

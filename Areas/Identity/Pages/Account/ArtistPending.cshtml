@@ -11,7 +11,16 @@
         <span>IskolarTunes Studio</span>
     </a>
     <p class="it-auth-sub">FOR ARTISTS</p>
-    <h1 class="it-auth-title">Your artist account is pending review</h1>
-    <p class="it-auth-sub">An admin will check your account before you can publish tracks. You can explore the Studio in the meantime.</p>
-    <a class="it-auth-go" href="/studio">Open Artist Studio</a>
+    @if (Model.IsRejected)
+    {
+        <h1 class="it-auth-title">Your artist application was not approved</h1>
+        <p class="it-auth-sub">@Model.ReviewNote</p>
+        <a class="it-auth-go" asp-controller="Home" asp-action="Index">Back to IskolarTunes</a>
+    }
+    else
+    {
+        <h1 class="it-auth-title">Your artist account is pending review</h1>
+        <p class="it-auth-sub">An admin will check your account before you can publish tracks. You can explore the Studio in the meantime.</p>
+        <a class="it-auth-go" href="/studio">Open Artist Studio</a>
+    }
 </div>

@@ -1,0 +1,155 @@
+@using IskolarTunes.Models
+@model IskolarTunes.ViewModels.AdminReportsViewModel
+@{
+    ViewData["Title"] = "Content reports";
+}
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-uppercase text-secondary small mb-1">Admin console</p>
+            <h1 class="h2 mb-0">Content reports</h1>
+        </div>
+        <a class="it-pill it-pill-ghost" asp-controller="Admin" asp-action="Artists">Artist applications</a>
+    </div>
+
+    @if (TempData["Success"] is string success)
+    {
+        <div class="alert alert-success" role="status">@success</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+
+    <section class="mb-5" aria-labelledby="track-reports-heading">
+        <h2 class="h4 mb-3" id="track-reports-heading">Track takedown reports</h2>
+        @if (Model.TakedownReports.Count == 0)
+        {
+            <p class="text-secondary">No track reports have been submitted.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr><th scope="col">Track</th><th scope="col">Reason</th><th scope="col">Reported</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var report in Model.TakedownReports)
+                        {
+                            <tr>
+                                <td>
+                                    @if (report.Track is { } track)
+                                    {
+                                        <a asp-controller="Tracks" asp-action="Details" asp-route-id="@track.Id">@track.Title</a>
+                                        <div class="small text-secondary">@track.Uploader?.ArtistProfile?.StageName</div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-secondary">Track deleted</span>
+                                    }
+                                </td>
+                                <td class="text-break">@report.Reason</td>
+                                <td><time datetime="@report.CreatedAt.ToString("O")">@report.CreatedAt.ToLocalTime().ToString("g")</time></td>
+                                <td>@report.Status</td>
+                                <td>
+                                    @if (report.Status == ModerationReportStatus.Open)
+                                    {
+                                        <div class="d-flex flex-wrap gap-2">
+                                            @if (report.Track != null)
+                                            {
+                                                <form asp-controller="Admin" asp-action="ResolveReport" method="post">
+                                                    <input type="hidden" name="reportType" value="track" />
+                                                    <input type="hidden" name="id" value="@report.Id" />
+                                                    <input type="hidden" name="resolution" value="take-down" />
+                                                    <button type="submit" class="it-pill">Take down</button>
+                                                </form>
+                                            }
+                                            <form asp-controller="Admin" asp-action="ResolveReport" method="post">
+                                                <input type="hidden" name="reportType" value="track" />
+                                                <input type="hidden" name="id" value="@report.Id" />
+                                                <input type="hidden" name="resolution" value="dismiss" />
+                                                <button type="submit" class="it-pill it-pill-ghost">Dismiss</button>
+                                            </form>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section aria-labelledby="dedication-reports-heading">
+        <h2 class="h4 mb-3" id="dedication-reports-heading">Dedication reports</h2>
+        @if (Model.DedicationReports.Count == 0)
+        {
+            <p class="text-secondary">No dedication reports have been submitted.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr><th scope="col">Dedication</th><th scope="col">Reason</th><th scope="col">Reported</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var report in Model.DedicationReports)
+                        {
+                            <tr>
+                                <td>
+                                    @if (report.Dedication is { } dedication)
+                                    {
+                                        <div class="text-break">@dedication.Message</div>
+                                        <div class="small text-secondary">
+                                            @if (dedication.Track is { } track)
+                                            {
+                                                @track.Title
+                                            }
+                                            else
+                                            {
+                                                @:Track unavailable
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-secondary">Dedication deleted</span>
+                                    }
+                                </td>
+                                <td class="text-break">@report.Reason</td>
+                                <td><time datetime="@report.CreatedAt.ToString("O")">@report.CreatedAt.ToLocalTime().ToString("g")</time></td>
+                                <td>@report.Status</td>
+                                <td>
+                                    @if (report.Status == ModerationReportStatus.Open)
+                                    {
+                                        <div class="d-flex flex-wrap gap-2">
+                                            @if (report.Dedication?.Track != null)
+                                            {
+                                                <form asp-controller="Admin" asp-action="ResolveReport" method="post">
+                                                    <input type="hidden" name="reportType" value="dedication" />
+                                                    <input type="hidden" name="id" value="@report.Id" />
+                                                    <input type="hidden" name="resolution" value="take-down" />
+                                                    <button type="submit" class="it-pill">Take down</button>
+                                                </form>
+                                            }
+                                            <form asp-controller="Admin" asp-action="ResolveReport" method="post">
+                                                <input type="hidden" name="reportType" value="dedication" />
+                                                <input type="hidden" name="id" value="@report.Id" />
+                                                <input type="hidden" name="resolution" value="dismiss" />
+                                                <button type="submit" class="it-pill it-pill-ghost">Dismiss</button>
+                                            </form>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

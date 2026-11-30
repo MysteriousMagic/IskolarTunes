@@ -20,6 +20,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<UserSocialLink> UserSocialLinks => Set<UserSocialLink>();
     public DbSet<Dedication> Dedications => Set<Dedication>();
     public DbSet<DedicationReport> DedicationReports => Set<DedicationReport>();
+    public DbSet<TakedownReport> TakedownReports => Set<TakedownReport>();
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<TrackGenre> TrackGenres => Set<TrackGenre>();
     public DbSet<Release> Releases => Set<Release>();
@@ -82,6 +83,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         {
             e.Property(profile => profile.StageName)
                 .UseCollation("Latin1_General_100_CI_AS");
+            e.Property(profile => profile.ReviewNote).HasMaxLength(300);
             e.HasIndex(profile => profile.UserId).IsUnique();
             e.HasIndex(profile => profile.StageName).IsUnique();
             e.HasOne(profile => profile.User)
@@ -182,11 +184,26 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<DedicationReport>(e =>
         {
+            e.Property(r => r.Status).HasDefaultValue(ModerationReportStatus.Open);
             e.HasOne(r => r.Dedication)
                 .WithMany()
                 .HasForeignKey(r => r.DedicationId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            e.HasOne(r => r.Reporter)
+                .WithMany()
+                .HasForeignKey(r => r.ReporterUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<TakedownReport>(e =>
+        {
+            e.Property(r => r.Status).HasDefaultValue(ModerationReportStatus.Open);
+            e.HasIndex(r => r.CreatedAt);
+            e.HasOne(r => r.Track)
+                .WithMany()
+                .HasForeignKey(r => r.TrackId)
+                .OnDelete(DeleteBehavior.SetNull);
             e.HasOne(r => r.Reporter)
                 .WithMany()
                 .HasForeignKey(r => r.ReporterUserId)

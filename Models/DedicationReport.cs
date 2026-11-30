@@ -15,5 +15,6 @@ public class DedicationReport
     [Required, StringLength(300)]
     public string Reason { get; set; } = string.Empty;
 
+    public ModerationReportStatus Status { get; set; } = ModerationReportStatus.Open;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

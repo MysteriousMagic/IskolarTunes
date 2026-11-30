@@ -23,6 +23,9 @@ public class ArtistPendingModel : PageModel
         _artists = artists;
     }
 
+    public bool IsRejected { get; private set; }
+    public string? ReviewNote { get; private set; }
+
     public async Task<IActionResult> OnGetAsync()
     {
         var user = await _userManager.GetUserAsync(User);
@@ -33,6 +36,12 @@ public class ArtistPendingModel : PageModel
             return LocalRedirect("/studio");
         if (status == ArtistStatus.Pending)
             return Page();
+        if (status == ArtistStatus.Rejected)
+        {
+            IsRejected = true;
+            ReviewNote = await _artists.GetReviewNoteAsync(user.Id);
+            return Page();
+        }
 
         await _signInManager.SignOutAsync();
         return RedirectToPage("./ArtistLogin");

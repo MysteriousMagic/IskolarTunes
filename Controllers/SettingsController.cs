@@ -74,9 +74,44 @@ public class SettingsController : Controller
                 TwoFactorEnabled = await _userManager.GetTwoFactorEnabledAsync(user),
                 RecoveryCodesLeft = await _userManager.CountRecoveryCodesAsync(user),
                 Providers = logins.Select(l => l.ProviderDisplayName ?? l.LoginProvider).ToList()
-            }
+            },
+            ReportableTracks = await _db.Tracks.AsNoTracking().PublicTracks()
+                .OrderBy(track => track.Title)
+                .Select(track => new TrackReportOptionViewModel
+                {
+                    Id = track.Id,
+                    Title = track.Title,
+                    ArtistName = track.Uploader!.ArtistProfile!.StageName
+                })
+                .ToListAsync()
         };
         return View(vm);
+    }
+
+    [HttpPost("report-content"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReportContent(int trackId, string? reason)
+    {
+        var normalizedReason = reason?.Trim();
+        if (string.IsNullOrWhiteSpace(normalizedReason) || normalizedReason.Length > 300)
+        {
+            TempData["Error"] = "Enter a reason up to 300 characters.";
+            return Redirect($"{Url.Action(nameof(Index)) ?? "/settings"}#about");
+        }
+
+        if (!await _db.Tracks.PublicTracks().AnyAsync(track => track.Id == trackId))
+            return NotFound();
+
+        _db.TakedownReports.Add(new TakedownReport
+        {
+            TrackId = trackId,
+            ReporterUserId = UserId,
+            Reason = normalizedReason,
+            Status = ModerationReportStatus.Open,
+            CreatedAt = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+        TempData["Success"] = "Thanks, your report was submitted for review.";
+        return Redirect($"{Url.Action(nameof(Index)) ?? "/settings"}#about");
     }
 
     // ---- Preferences ----
