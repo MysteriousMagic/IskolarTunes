@@ -29,7 +29,7 @@
             </div>
             <div class="it-auth-field">
                 <label asp-for="Input.College" class="visually-hidden">College or department</label>
-                <select asp-for="Input.College" asp-items="Model.Colleges" class="it-auth-in" aria-label="College or department" aria-controls="external-college-other-field"></select>
+                <select asp-for="Input.College" asp-items="Model.Colleges" class="it-auth-in" aria-label="College or department" aria-controls="external-college-other-field" data-college-select></select>
                 <span asp-validation-for="Input.College" class="it-auth-err"></span>
             </div>
             <div id="external-college-other-field" class="it-auth-field" hidden>
@@ -55,19 +55,6 @@
     <partial name="_ValidationScriptsPartial" />
     @if (Model.IsArtistRegistration)
     {
-        <script>
-            (() => {
-                const college = document.getElementById('Input_College');
-                const otherField = document.getElementById('external-college-other-field');
-                const otherInput = document.getElementById('Input_CollegeOther');
-                const updateCollegeOther = () => {
-                    const isOther = college.value === 'Other';
-                    otherField.hidden = !isOther;
-                    otherInput.required = isOther;
-                };
-                college.addEventListener('change', updateCollegeOther);
-                updateCollegeOther();
-            })();
-        </script>
+        <script src="~/js/college-other.js" asp-append-version="true"></script>
     }
 }

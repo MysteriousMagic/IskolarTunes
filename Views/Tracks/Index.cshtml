@@ -95,10 +95,4 @@ else
 
 @section Scripts {
     <script src="~/js/likes.js" asp-append-version="true"></script>
-    <script>
-        document.addEventListener('play', (e) => {
-            if (!(e.target instanceof HTMLAudioElement)) return;
-            recordPlay(e.target.dataset.trackId, e.target.dataset.playUrl);
-        }, true);
-    </script>
 }

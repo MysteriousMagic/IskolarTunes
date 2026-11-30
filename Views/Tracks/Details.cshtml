@@ -55,10 +55,4 @@
 
 @section Scripts {
     <script src="~/js/likes.js" asp-append-version="true"></script>
-    <script>
-        const player = document.querySelector('audio');
-        if (player) {
-            player.addEventListener('play', () => recordPlay(player.dataset.trackId, player.dataset.playUrl));
-        }
-    </script>
 }

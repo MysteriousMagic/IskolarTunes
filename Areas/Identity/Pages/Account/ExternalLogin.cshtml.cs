@@ -151,7 +151,7 @@ public class ExternalLoginModel : PageModel
         if (result.Succeeded)
         {
             _logger.LogInformation("{Name} logged in with {LoginProvider} provider.", info.Principal.Identity?.Name, info.LoginProvider);
-            return LocalRedirect(returnUrl);
+            return LocalRedirect(returnUrl ?? Url.Content("~/")!);
         }
         if (result.RequiresTwoFactor)
         {
@@ -197,9 +197,19 @@ public class ExternalLoginModel : PageModel
         }
 
         var externalEmail = info.Principal.FindFirstValue(ClaimTypes.Email);
-        if (string.IsNullOrWhiteSpace(externalEmail)
-            || !string.Equals(Input.Email?.Trim(), externalEmail, StringComparison.OrdinalIgnoreCase))
+        string? verifiedEmail = null;
+        if (string.IsNullOrWhiteSpace(externalEmail) || !new EmailAddressAttribute().IsValid(externalEmail))
+        {
+            ModelState.AddModelError("Input.Email", "Your external provider must supply a valid verified email address.");
+        }
+        else if (!string.Equals(Input.Email?.Trim(), externalEmail, StringComparison.OrdinalIgnoreCase))
+        {
             ModelState.AddModelError("Input.Email", "Use the email address verified by your external provider.");
+        }
+        else
+        {
+            verifiedEmail = externalEmail;
+        }
 
         string? college = null;
         if (isArtist)
@@ -227,9 +237,9 @@ public class ExternalLoginModel : PageModel
             PopulateColleges();
         }
 
-        if (ModelState.IsValid)
+        if (ModelState.IsValid && verifiedEmail is not null)
         {
-            if (await _userManager.FindByEmailAsync(externalEmail!) is not null)
+            if (await _userManager.FindByEmailAsync(verifiedEmail) is not null)
             {
                 ModelState.AddModelError(string.Empty, "An account already uses this email. Sign in first, then link the provider in Settings > Security > Manage.");
             }
@@ -240,12 +250,12 @@ public class ExternalLoginModel : PageModel
                 user.FullName = isArtist
                     ? Input.FullName!.Trim()
                     : string.IsNullOrWhiteSpace(displayName)
-                        ? Input.Email[..Input.Email.IndexOf('@')]
+                        ? verifiedEmail[..verifiedEmail.IndexOf('@')]
                         : displayName[..Math.Min(displayName.Length, 100)];
                 user.College = college;
 
-                await _userStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
-                await _emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
+                await _userStore.SetUserNameAsync(user, verifiedEmail, CancellationToken.None);
+                await _emailStore.SetEmailAsync(user, verifiedEmail, CancellationToken.None);
 
                 await using var transaction = await _db.Database.BeginTransactionAsync();
                 var result = await _userManager.CreateAsync(user);
@@ -283,11 +293,11 @@ public class ExternalLoginModel : PageModel
                         values: new { area = "Identity", userId = userId, code = code },
                         protocol: Request.Scheme)!;
 
-                    await _emailSender.SendEmailAsync(Input.Email, "Confirm your email",
+                    await _emailSender.SendEmailAsync(verifiedEmail, "Confirm your email",
                         $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.");
 
                     if (_userManager.Options.SignIn.RequireConfirmedAccount)
-                        return RedirectToPage("./RegisterConfirmation", new { Email = Input.Email });
+                        return RedirectToPage("./RegisterConfirmation", new { Email = verifiedEmail });
 
                     await _signInManager.SignInAsync(user, isPersistent: false, info.LoginProvider);
                     return isArtist ? RedirectToPage("./ArtistPending") : LocalRedirect(returnUrl);

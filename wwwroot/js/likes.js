@@ -71,3 +71,8 @@ function recordPlay(trackId, url) {
     pendingPlays.set(id, request);
     return request;
 }
+
+document.addEventListener('play', (event) => {
+    if (!(event.target instanceof HTMLAudioElement)) return;
+    recordPlay(event.target.dataset.trackId, event.target.dataset.playUrl);
+}, true);
