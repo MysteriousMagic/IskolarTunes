@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="~/css/settings.css" asp-append-version="true" />
 </head>
 <body>
+    <a class="it-skip-link" href="#mainContent">Skip to main content</a>
     <header class="st-header">
         <h1 class="st-title">Settings</h1>
         <label class="st-search">
@@ -37,12 +38,13 @@
         <a class="it-pill it-pill-ghost st-back" asp-area="" asp-controller="Home" asp-action="Index">Back to app</a>
     </header>
 
-    <main class="st-main" role="main">
+    <main class="st-main" role="main" id="mainContent" tabindex="-1">
         @RenderBody()
     </main>
 
     <div id="stToast" class="st-toast" role="status" aria-live="polite"></div>
 
+    <script src="~/js/session.js" asp-append-version="true"></script>
     <script src="~/js/prefs.js" asp-append-version="true"></script>
     <script src="~/js/settings.js" asp-append-version="true"></script>
     <script src="~/js/settings-i18n.js" asp-append-version="true"></script>

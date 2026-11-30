@@ -29,8 +29,9 @@
         body.append('key', key);
         body.append('value', value);
         body.append('__RequestVerificationToken', tokenInput ? tokenInput.value : '');
-        return fetch(saveUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+        return fetch(saveUrl, { method: 'POST', body: body, credentials: 'same-origin', redirect: 'manual' })
             .then(function (r) {
+                if (window.itCheckSessionExpired(r)) return;
                 if (!r.ok) throw new Error('save failed');
                 toast('Saved');
             })
@@ -41,12 +42,14 @@
         return fetch(url, {
             method: 'POST',
             credentials: 'same-origin',
+            redirect: 'manual',
             headers: {
                 'Content-Type': 'application/json',
                 'RequestVerificationToken': tokenInput ? tokenInput.value : ''
             },
             body: JSON.stringify(payload)
         }).then(function (r) {
+            if (window.itCheckSessionExpired(r)) return { ok: false, body: {}, expired: true };
             return r.json().catch(function () { return {}; }).then(function (body) {
                 return { ok: r.ok, body: body };
             });
@@ -306,6 +309,7 @@
             postJson(profileUrl, payload)
                 .then(function (res) {
                     if (res.ok) toast('Profile saved');
+                    else if (res.expired) return;
                     else if (res.body && res.body.errors) showErrors(res.body.errors, submittedRows);
                     else toast('Could not save. Please try again.', true);
                 })
@@ -335,6 +339,8 @@
                         if (cur) cur.value = '';
                         n1.value = '';
                         n2.value = '';
+                    } else if (res.expired) {
+                        return;
                     } else if (res.body && res.body.errors) {
                         showErrors(res.body.errors);
                     } else {
@@ -365,6 +371,8 @@
                 .then(function (res) {
                     if (res.ok) {
                         window.location.href = (res.body && res.body.redirect) || '/';
+                    } else if (res.expired) {
+                        return;
                     } else if (res.body && res.body.errors) {
                         showErrors(res.body.errors);
                     } else {

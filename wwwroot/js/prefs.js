@@ -102,8 +102,13 @@
 
         var url = new URL('../settings/prefs', scriptSrc).href;
         fetch(url, { credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'application/json' } })
-            .then(function (r) { if (!r.ok) throw new Error('not signed in'); return r.json(); })
+            .then(function (r) {
+                if (window.itCheckSessionExpired && window.itCheckSessionExpired(r)) return null;
+                if (!r.ok) throw new Error('not signed in');
+                return r.json();
+            })
             .then(function (p) {
+                if (!p) return;
                 try { sessionStorage.setItem('it-prefs-synced', '1'); } catch (e) { }
                 try {
                     if (p.theme !== undefined && !localStorage.getItem('it-theme')) {

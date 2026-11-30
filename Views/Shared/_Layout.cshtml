@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="~/IskolarTunes.styles.css" asp-append-version="true" />
 </head>
 <body>
+    <a class="it-skip-link" href="#mainContent">Skip to main content</a>
     <header class="it-header">
         <div class="it-header-inner">
             <a class="it-brand" asp-area="" asp-controller="Home" asp-action="Index">
@@ -73,7 +74,7 @@
         </div>
     </header>
 
-    <main role="main" class="it-main">
+    <main role="main" class="it-main" id="mainContent" tabindex="-1">
         @RenderBody()
     </main>
 
@@ -83,6 +84,7 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/session.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

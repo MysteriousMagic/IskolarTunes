@@ -7,6 +7,7 @@ async function ttPost(url) {
     return fetch(url, {
         method: 'POST',
         credentials: 'same-origin',
+        redirect: 'manual',
         headers: { 'RequestVerificationToken': ttToken() }
     });
 }
@@ -27,6 +28,7 @@ document.addEventListener('click', async (e) => {
     btn.disabled = true;
     try {
         const res = await ttPost(btn.dataset.likeUrl);
+        if (window.itCheckSessionExpired(res)) return;
         if (!res.ok) throw new Error('Like request failed with status ' + res.status);
 
         const data = await res.json();
@@ -56,6 +58,7 @@ function recordPlay(trackId, url) {
 
     const request = ttPost(url)
         .then((res) => {
+            if (window.itCheckSessionExpired(res)) return;
             if (!res.ok) throw new Error('Play request failed with status ' + res.status);
             recordedPlays.add(id);
         })

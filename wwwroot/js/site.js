@@ -90,7 +90,8 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: body.toString(),
-            credentials: 'same-origin'
+            credentials: 'same-origin',
+            redirect: 'manual'
         });
     }
 
@@ -408,10 +409,12 @@
         var t = tracks[cur];
         postForm(likeUrl, t.id)
             .then(function (r) {
+                if (window.itCheckSessionExpired(r)) return null;
                 if (!r.ok) throw new Error('like request failed');
                 return r.json();
             })
             .then(function (d) {
+                if (!d) return;
                 if (typeof d.liked !== 'boolean' || !Number.isInteger(d.count))
                     throw new Error('invalid like response');
                 t.liked = d.liked;
@@ -453,6 +456,7 @@
         recordedFor = t.id;
         postForm(playUrl, t.id)
             .then(function (r) {
+                if (window.itCheckSessionExpired(r)) return;
                 if (!r.ok) throw new Error('play request failed');
             })
             .catch(function () { window.itAnnounceStatus('Could not record this play. Please try again.'); });

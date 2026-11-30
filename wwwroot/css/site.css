@@ -1525,3 +1525,51 @@ a.it-row {
     align-self: flex-start;
     border: 0;
 }
+
+.it-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 2000;
+    background: var(--it-pb);
+    color: var(--it-pt);
+    padding: 10px 16px;
+    border-radius: 0 0 8px 0;
+    font-weight: 600;
+}
+
+.it-skip-link:focus {
+    left: 0;
+}
+
+.it-confirm {
+    max-width: 520px;
+    margin: 32px auto;
+}
+
+.it-confirm-dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 16px;
+    margin: 16px 0;
+}
+
+.it-confirm-dl dt {
+    color: var(--it-mu);
+}
+
+.it-confirm-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.it-pill-danger {
+    background: var(--it-err);
+    color: #2A1213;
+    border-color: var(--it-err);
+}
+
+.it-pill-danger:hover {
+    filter: brightness(0.95);
+}
