@@ -249,7 +249,7 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 **Goal:** a repeatable database for demos and for the admin account. **Guide:** section 3.5.
 - Idempotent: check for existing rows before inserting. Roles and the 44 genres run in every environment. Sample content runs only in Development.
 - Admin user from the `App:AdminEmail` setting with role Admin and Listener. The **password comes from user-secrets** (for example `Seed:AdminPassword`). If it is missing, skip creating the admin and log a warning. Never hard-code a password.
-- Development sample data: 3 approved sample artists (CCIS, CAL, CE), the 5 sample tracks in the guide, a few dedications and notifications for a demo user.
+- Development sample data: 3 approved sample artists (CCIS, CAL, CE), 5 sample tracks with original or royalty-free audio, and a few dedications for a demo user. Seed sample notifications after `feature/notifications` adds its data model.
 - Sample audio must be self-made or royalty-free, named after the tracks. **Never seed copyrighted songs.**
 
 #### `feature/external-login`

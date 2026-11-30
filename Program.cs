@@ -83,6 +83,7 @@ builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<DedicationService>();
 builder.Services.AddScoped<TrackMetadataService>();
 builder.Services.AddScoped<ArtistAccountService>();
+builder.Services.AddScoped<DatabaseSeeder>();
 builder.Services.AddScoped<IAuthorizationHandler, ApprovedArtistHandler>();
 builder.Services.AddAuthorization(options =>
 {
@@ -132,6 +133,12 @@ builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 
 var app = builder.Build();
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+    await seeder.SeedAsync();
+}
 
 app.Use(async (context, next) =>
 {

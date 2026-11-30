@@ -1,0 +1,52 @@
+namespace IskolarTunes.Data;
+
+public static class GenreCatalog
+{
+    public static readonly string[] Names =
+    [
+        "Acoustic",
+        "Afrobeat",
+        "Alternative",
+        "Ambient",
+        "Bluegrass",
+        "Blues",
+        "Bossa Nova",
+        "Christian",
+        "Classical",
+        "Country",
+        "Dance",
+        "Disco",
+        "Drum and Bass",
+        "Dubstep",
+        "Electronic",
+        "Folk",
+        "Funk",
+        "Gospel",
+        "Hip-Hop",
+        "House",
+        "Indie",
+        "Instrumental",
+        "Jazz",
+        "K-Pop",
+        "Latin",
+        "Lo-fi",
+        "Metal",
+        "New Age",
+        "Opera",
+        "Pop",
+        "Punk",
+        "R&B",
+        "Reggae",
+        "Rock",
+        "Soul",
+        "Soundtrack",
+        "Spoken Word",
+        "Techno",
+        "Trance",
+        "World",
+        "Chillout",
+        "Cinematic",
+        "Cover",
+        "Other"
+    ];
+}
