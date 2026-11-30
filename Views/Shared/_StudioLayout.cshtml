@@ -1,0 +1,72 @@
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    var activeAction = action == "Edit" ? "Tracks" : action;
+    string Active(string name) => string.Equals(activeAction, name, StringComparison.OrdinalIgnoreCase) ? " is-active" : string.Empty;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - IskolarTunes Studio</title>
+    <link rel="icon" href="~/favicon.ico" sizes="any" />
+    <script>
+        (function () {
+            var theme = 'light';
+            try {
+                var saved = localStorage.getItem('it-theme');
+                if (saved === 'dark' || saved === 'light') theme = saved;
+                else if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark';
+            } catch (e) { }
+            document.documentElement.setAttribute('data-bs-theme', theme);
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/upload.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/studio.css" asp-append-version="true" />
+</head>
+<body class="it-studio-body">
+    <a class="it-skip-link" href="#studioMain">Skip to main content</a>
+    <div class="it-studio-shell">
+        <aside class="it-studio-sidebar" aria-label="Artist workspace">
+            <a class="it-studio-brand" asp-controller="Home" asp-action="Index">
+                <span class="it-logo" aria-hidden="true">I</span>
+                <span><strong>IskolarTunes</strong><small>Studio</small></span>
+            </a>
+            <p class="it-studio-eyebrow">FOR ARTISTS</p>
+            <p class="it-studio-status">@ViewData["ArtistStatusLabel"]</p>
+            <nav class="it-studio-nav" aria-label="Studio">
+                <a class="@Active("Index")" asp-controller="Studio" asp-action="Index">Dashboard</a>
+                <a class="@Active("Create")" asp-controller="Studio" asp-action="Create">Upload</a>
+                <a class="@Active("Tracks")" asp-controller="Studio" asp-action="Tracks">My tracks</a>
+                <a class="@Active("Preview")" asp-controller="Studio" asp-action="Preview">Browse preview</a>
+            </nav>
+            <div class="it-studio-sidebar-bottom">
+                <a asp-controller="Settings" asp-action="Index">Artist settings</a>
+                <a asp-controller="Home" asp-action="Index">Listener view</a>
+                <button type="button" id="themeToggle" class="it-studio-theme" aria-label="Switch to dark mode" title="Switch to dark mode">Toggle theme</button>
+                <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })" method="post">
+                    <button type="submit" class="it-studio-logout">Log out</button>
+                </form>
+            </div>
+        </aside>
+        <main class="it-studio-main" id="studioMain" tabindex="-1">
+            @if (ViewData["DraftOnly"] is true)
+            {
+                <div class="alert alert-info it-studio-pending" role="status">Your artist account is pending review. You can save drafts until an admin approves you.</div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/session.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/studio.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

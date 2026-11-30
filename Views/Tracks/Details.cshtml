@@ -13,14 +13,6 @@
 {
     <div class="alert alert-success" role="status">@TempData["Success"]</div>
 }
-@if (TempData["UploadSuccess"] is string uploadSuccess)
-{
-    <div class="alert alert-success it-upload-success" role="status">
-        <span>@uploadSuccess</span>
-        <a asp-action="Index">View new releases</a>
-        <a asp-action="Create">Upload another</a>
-    </div>
-}
 
 <div class="row g-4">
     <div class="col-md-4">

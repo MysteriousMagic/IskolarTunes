@@ -1,0 +1,76 @@
+@using IskolarTunes.Models
+@model IReadOnlyList<Track>
+@{
+    ViewData["Title"] = "My tracks";
+    var pending = ViewData["DraftOnly"] is true;
+}
+<header class="it-studio-page-head">
+    <div>
+        <h1>My tracks</h1>
+        <p>@Model.Count.ToString("N0") tracks</p>
+    </div>
+    <a class="it-pill" asp-controller="Studio" asp-action="Create">Upload a track</a>
+</header>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="status">@success</div>
+}
+@if (TempData["UploadSuccess"] is string uploadSuccess)
+{
+    <div class="alert alert-success it-upload-success" role="status">
+        <span>@uploadSuccess</span>
+        <a asp-controller="Tracks" asp-action="Index">View new releases</a>
+        <a asp-controller="Studio" asp-action="Create">Upload another</a>
+    </div>
+}
+
+@if (Model.Count == 0)
+{
+    <section class="it-studio-card it-studio-empty-state">
+        <p>You haven't uploaded anything yet.</p>
+        <a class="it-pill" asp-controller="Studio" asp-action="Create">Upload a track</a>
+    </section>
+}
+else
+{
+    <div class="it-studio-track-list">
+        @foreach (var track in Model)
+        {
+            <article class="it-studio-card it-studio-track-row">
+                @if (!string.IsNullOrEmpty(track.CoverImagePath))
+                {
+                    <img class="it-studio-track-cover" src="@Url.Action("Cover", "Media", new { id = track.Id })" alt="Cover art for @track.Title" width="72" height="72" />
+                }
+                else
+                {
+                    <span class="it-studio-track-cover it-studio-cover-placeholder" aria-hidden="true">♪</span>
+                }
+                <div class="it-studio-track-info">
+                    <h2>@track.Title</h2>
+                    <p>@(track.Genre ?? "Genre not set") · @track.UploadedAt.ToString("MMM d, yyyy")</p>
+                    <span class="it-studio-visibility">@track.Visibility</span>
+                </div>
+                <p class="it-studio-track-plays"><strong>@track.PlayCount.ToString("N0")</strong> plays</p>
+                <div class="it-studio-track-actions">
+                    <form asp-controller="Studio" asp-action="ToggleVisibility" method="post">
+                        <input type="hidden" name="id" value="@track.Id" />
+                        @if (track.Visibility == TrackVisibility.Public)
+                        {
+                            <button class="it-pill it-pill-ghost" type="submit">Hide</button>
+                        }
+                        else
+                        {
+                            <button class="it-pill it-pill-ghost" type="submit" disabled="@pending">Publish</button>
+                        }
+                    </form>
+                    <a class="it-studio-text-link" asp-controller="Studio" asp-action="Edit" asp-route-id="@track.Id">Edit</a>
+                    <form asp-controller="Studio" asp-action="Delete" method="post" data-delete-confirm="Delete @track.Title? This cannot be undone.">
+                        <input type="hidden" name="id" value="@track.Id" />
+                        <button class="it-studio-delete" type="submit" aria-label="Delete @track.Title">Delete</button>
+                    </form>
+                </div>
+            </article>
+        }
+    </div>
+}

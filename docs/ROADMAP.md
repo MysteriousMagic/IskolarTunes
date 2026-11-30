@@ -57,9 +57,9 @@ Rules for wording:
 
 ### Already built
 - **Accounts:** scaffolded Identity pages in `Areas/Identity/Pages/Account` (register, login, two-factor, recovery codes, forgot and reset password, email confirmation), lockout (5 tries, 15 minutes), rate limiting on auth pages, login alert emails (`LoginAlertService`), SMTP email sender, and Listener/Artist/Admin roles.
-- **Artist accounts:** artist sign-in and registration, pending review, `ArtistProfile`, artist policies, and admin approval/rejection. Registration collects full name, stage name, college or department (including None/Other and a conditional custom-department field), and rights confirmation. The Studio and artist settings are not built yet.
+- **Artist accounts:** artist sign-in and registration, pending review, `ArtistProfile`, artist policies, and admin approval/rejection. Registration collects full name, stage name, college or department (including None/Other and a conditional custom-department field), and rights confirmation. Studio is implemented on `feature/artist-studio` (based on the unmerged upload-form branch); artist settings are not built yet.
 - **Track metadata foundation:** `Genre`, `TrackGenre`, `Release`, track visibility and metadata columns, genre seeding/backfill, and `TrackQueries.PublicTracks()` (Public tracks from approved artists). The multi-genre create/edit form is implemented on `feature/upload-form-v2` (not yet merged); the legacy `Track.Genre` remains for existing catalogue consumers until they are updated.
-- **Tracks:** current upload, edit and delete actions in `TracksController`, audio and cover served through `MediaController` (`media/audio/{id}`, `media/cover/{id}`), search box on `Tracks/Index`, likes (`TrackLike`, `ToggleLike`), play records (`TrackPlay`, `RecordPlay`, `Track.PlayCount`), Trending page and "Trending this week" on Home.
+- **Tracks:** on `develop`, upload, edit and delete actions remain in `TracksController`; the feature branches move artist management into Studio. Audio and cover are served through `MediaController` (`media/audio/{id}`, `media/cover/{id}`), with search on `Tracks/Index`, likes (`TrackLike`, `ToggleLike`), play records (`TrackPlay`, `RecordPlay`, `Track.PlayCount`), Trending page and "Trending this week" on Home.
 - **Playlists:** create, edit, delete, add and remove tracks (`PlaylistsController`).
 - **Home:** spotlight hero, college chips, genre tiles, song shelf, trending, shuffle/queue/repeat code in `wwwroot/js/site.js`.
 - **Artist page:** `/artists/{id}` (`id` is the user id string).
@@ -73,8 +73,8 @@ Rules for wording:
 
 **Configured local database, checked 2026-11-30:** migrations through `20261130083542_AddAdminConsole` are applied; `20261130104520_ExpandUserCollegeDepartment` is Pending. This is the configured local database only; do not assume another environment has the same migration state. No migration was applied during this roadmap update.
 
-### Not built yet (remaining work in section 7)
-- Artist Studio and artist settings.
+### Not built on `develop` yet (remaining work in section 7)
+- Artist Studio and the upload-form v2 are implemented on unmerged feature branches; artist settings remain to be built.
 - Library page and folders, follows, notifications, listener profile page, search results page, collections page and catalogues page.
 - Persistent player/partial navigation, journey player and player panel.
 - Explicit-content behavior and listening-activity behavior (the `expl` and `actv` settings remain "Coming soon").
@@ -160,7 +160,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [~] | `feature/admin-console` (success alert differs from specified toast) | Must | artist-accounts |
 | [x] | `feature/seed-data` | Must | track-metadata, artist-accounts |
 | [x] | `feature/external-login` | Should | none |
-| [ ] | `feature/artist-studio` | Must | artist-accounts, track-metadata |
+| [x] | `feature/artist-studio` (implemented on branch; not yet merged) | Must | artist-accounts, track-metadata, upload-form-v2 |
 | [x] | `feature/upload-form-v2` (implemented on branch; not yet merged) | Must | track-metadata, artist-accounts |
 | [ ] | `feature/artist-settings` | Should | artist-studio |
 | [ ] | `feature/persistent-player` | Must | none |
@@ -180,7 +180,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [ ] | `feature/tests` | Should | all features |
 | [ ] | `release/final` | Must | everything |
 
-**Recommended next sequence from this snapshot:** finish and merge `feature/upload-form-v2`, then build `feature/artist-studio`, followed by `feature/artist-settings`. Listener foundations (`persistent-player`, `library`, `search-results`, and `collections`) can proceed independently once their listed dependencies are met. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `follows` before `notifications` and `listener-profile`; `notifications` after both `follows` and `dedications`; `listening-activity` after `persistent-player` (and reuse Recents if `collections` is already built). Do `ui-polish`, `tests`, and `release/final` after feature work.
+**Recommended next sequence from this snapshot:** merge `feature/upload-form-v2` first (the current `feature/artist-studio` branch is based on it), then review and merge Studio, followed by `feature/artist-settings`. Listener foundations (`persistent-player`, `library`, `search-results`, and `collections`) can proceed independently once their listed dependencies are met. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `follows` before `notifications` and `listener-profile`; `notifications` after both `follows` and `dedications`; `listening-activity` after `persistent-player` (and reuse Recents if `collections` is already built). Do `ui-polish`, `tests`, and `release/final` after feature work.
 
 ---
 
@@ -281,6 +281,9 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 
 #### `feature/artist-studio`
 **Goal:** the artist workspace. **FSD:** SCR-13 (FS-STU-01 to FS-STU-10). **Guide:** PG-14.
+
+**Status:** Implemented on `feature/artist-studio`, based on `feature/upload-form-v2`; neither branch is merged to `develop`. Follower notifications remain for the later notifications work.
+
 - `StudioController` with `[Authorize(Policy = "AnyArtist")]`, layout `_StudioLayout.cshtml` with a 250 px sidebar: logo, "IskolarTunes Studio", "FOR ARTISTS", account status ("Approved artist" or "Pending review"), nav Dashboard, Upload, My tracks, Browse preview, links "Artist settings" and "Listener view", and at the bottom the theme button and "Log out".
 - Routes: `GET /studio`, `/studio/tracks`, `/studio/preview`, `POST /studio/togglevisibility`, `/studio/delete`.
 - **Dashboard:** "Welcome back, {stage name}", "Here is how your music is doing.", button "Upload a track". Four tiles: Tracks, Public, Total plays (thousands separators), Followers (0 until `feature/follows`). "Recent uploads" card (last three, with a "Manage tracks" pill) and "Activity" card.

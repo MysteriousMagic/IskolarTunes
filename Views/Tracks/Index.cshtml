@@ -17,7 +17,7 @@
     <h1 class="h3 mb-0">Tracks</h1>
     @if (User.Identity?.IsAuthenticated == true)
     {
-        <a class="btn btn-primary" asp-action="Create">Upload track</a>
+        <a class="btn btn-primary" asp-controller="Studio" asp-action="Create">Upload track</a>
     }
 </div>
 

@@ -17,7 +17,7 @@
     };
 }
 
-<form asp-action="@formAction" method="post" enctype="multipart/form-data" class="it-upload-form" data-upload-form>
+<form asp-controller="Studio" asp-action="@formAction" method="post" enctype="multipart/form-data" class="it-upload-form" data-upload-form>
     @if (isEdit)
     {
         <input type="hidden" asp-for="Id" />
@@ -33,11 +33,6 @@
                 }
             </ul>
         </div>
-    }
-
-    @if (ViewData["DraftOnly"] is true)
-    {
-        <div class="alert alert-info" role="status">Your artist account is pending review. You can save drafts until an admin approves you.</div>
     }
 
     <section class="it-upload-card" aria-labelledby="audio-card-title">
@@ -172,6 +167,6 @@
     <div class="it-upload-actions">
         <button type="submit" class="it-pill" data-upload-submit>Publish track</button>
         <span class="it-upload-progress" role="status" data-upload-progress hidden><progress></progress> Uploading...</span>
-        <a class="it-pill it-pill-ghost" asp-controller="Tracks" asp-action="Index">Cancel</a>
+        <a class="it-pill it-pill-ghost" asp-controller="Studio" asp-action="Tracks">Cancel</a>
     </div>
 </form>

@@ -1,0 +1,12 @@
+@model IskolarTunes.ViewModels.TrackFormViewModel
+@{
+    ViewData["Title"] = "Upload a track";
+}
+<div class="it-studio-upload-head">
+    <h1>Upload a track</h1>
+    <p>Share original music. Public tracks appear in Browse and Search right away.</p>
+</div>
+<partial name="~/Views/Tracks/_UploadForm.cshtml" model="Model" />
+@section Scripts {
+    <script src="~/js/upload-form.js" asp-append-version="true"></script>
+}

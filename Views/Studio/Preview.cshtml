@@ -1,0 +1,49 @@
+@using System.Security.Claims
+@using IskolarTunes.Models
+@model IskolarTunes.ViewModels.StudioPreviewViewModel
+@{
+    ViewData["Title"] = "Browse preview";
+    var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+}
+<header class="it-studio-page-head">
+    <div>
+        <h1>Browse preview</h1>
+        <p>What listeners see. Public tracks appear here and in their search right away. Unlisted and draft tracks do not.</p>
+    </div>
+</header>
+
+<form asp-controller="Studio" asp-action="Preview" method="get" class="it-studio-search" role="search">
+    <label class="visually-hidden" for="studioSearch">Search the catalogue</label>
+    <input id="studioSearch" type="search" name="search" value="@Model.Search" placeholder="Search songs, artists, genres" />
+    <button class="it-pill" type="submit">Search</button>
+</form>
+
+<section class="it-studio-card">
+    <h2>@(string.IsNullOrWhiteSpace(Model.Search) ? "New releases" : "Search results")</h2>
+    @if (Model.Tracks.Count == 0)
+    {
+        <p class="it-studio-empty">No songs match your search.</p>
+    }
+    else
+    {
+        <div class="it-studio-preview-list">
+            @foreach (var track in Model.Tracks)
+            {
+                <article class="it-studio-preview-row">
+                    @if (!string.IsNullOrEmpty(track.CoverImagePath))
+                    {
+                        <img src="@Url.Action("Cover", "Media", new { id = track.Id })" alt="Cover art for @track.Title" width="56" height="56" />
+                    }
+                    <div>
+                        <a asp-controller="Tracks" asp-action="Details" asp-route-id="@track.Id">@track.Title</a>
+                        <p>@track.Uploader?.ArtistProfile?.StageName · @(track.Genre ?? "Genre not set")</p>
+                    </div>
+                    @if (track.UploaderId == currentUserId)
+                    {
+                        <span class="it-studio-yours">Yours</span>
+                    }
+                </article>
+            }
+        </div>
+    }
+</section>

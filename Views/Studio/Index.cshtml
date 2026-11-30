@@ -1,0 +1,68 @@
+@model IskolarTunes.ViewModels.StudioDashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+<header class="it-studio-page-head">
+    <div>
+        <h1>Welcome back, @Model.StageName</h1>
+        <p>Here is how your music is doing.</p>
+    </div>
+    <a class="it-pill" asp-controller="Studio" asp-action="Create">Upload a track</a>
+</header>
+
+<section class="it-studio-stat-grid" aria-label="Artist statistics">
+    <article class="it-studio-card it-studio-stat"><span>Tracks</span><strong>@Model.TrackCount.ToString("N0")</strong></article>
+    <article class="it-studio-card it-studio-stat"><span>Public</span><strong>@Model.PublicTrackCount.ToString("N0")</strong></article>
+    <article class="it-studio-card it-studio-stat"><span>Total plays</span><strong>@Model.TotalPlays.ToString("N0")</strong></article>
+    <article class="it-studio-card it-studio-stat"><span>Followers</span><strong>@Model.FollowerCount.ToString("N0")</strong></article>
+</section>
+
+<div class="it-studio-dashboard-grid">
+    <section class="it-studio-card">
+        <div class="it-studio-card-head">
+            <h2>Recent uploads</h2>
+            <a class="it-pill it-pill-ghost" asp-controller="Studio" asp-action="Tracks">Manage tracks</a>
+        </div>
+        @if (Model.RecentUploads.Count == 0)
+        {
+            <p class="it-studio-empty">You haven't uploaded anything yet.</p>
+        }
+        else
+        {
+            <ul class="it-studio-recent-list">
+                @foreach (var track in Model.RecentUploads)
+                {
+                    <li>
+                        @if (!string.IsNullOrEmpty(track.CoverImagePath))
+                        {
+                            <img src="@Url.Action("Cover", "Media", new { id = track.Id })" alt="" width="48" height="48" />
+                        }
+                        else
+                        {
+                            <span class="it-studio-cover-placeholder" aria-hidden="true">♪</span>
+                        }
+                        <span class="it-studio-recent-title"><strong>@track.Title</strong><small>@track.UploadedAt.ToString("MMM d, yyyy")</small></span>
+                        <span class="it-studio-visibility">@track.Visibility</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="it-studio-card">
+        <h2>Activity</h2>
+        @if (Model.RecentActivity.Count == 0)
+        {
+            <p class="it-studio-empty">No plays yet. Share a public track to get started.</p>
+        }
+        else
+        {
+            <ul class="it-studio-activity-list">
+                @foreach (var activity in Model.RecentActivity)
+                {
+                    <li><span><strong>@activity.TrackTitle</strong> was played</span><time datetime="@activity.PlayedAt.ToString("O")">@activity.PlayedAt.ToLocalTime().ToString("MMM d, h:mm tt")</time></li>
+                }
+            </ul>
+        }
+    </section>
+</div>
