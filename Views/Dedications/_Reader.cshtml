@@ -1,0 +1,30 @@
+@model IskolarTunes.ViewModels.DedicationDetailsViewModel
+
+<dialog id="dedicationReader" class="it-dialog" aria-label="Dedication">
+    <div class="it-dialog-body">
+        @Html.AntiForgeryToken()
+        <div class="it-dialog-head">
+            <span class="it-kicker">DEDICATION</span>
+            <button type="button" class="it-icon-btn" data-close-dialog aria-label="Close">
+                <svg class="it-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+            </button>
+        </div>
+
+        <h2 class="it-ded-reader-to">Para kay @Model.ToName</h2>
+        <p class="it-ded-reader-msg">&ldquo;@Model.Message&rdquo;</p>
+        <p class="it-ded-reader-from">from @Model.FromDisplay</p>
+
+        <div class="it-ded-song-card">
+            <div>
+                <div class="it-ded-song-title">@Model.TrackTitle</div>
+                <div class="it-ded-song-artist">@Model.TrackArtist</div>
+            </div>
+            <button type="button" class="it-pill" data-ded-play="@Model.TrackId"
+                    data-ded-title="@Model.TrackTitle" data-ded-artist="@Model.TrackArtist">
+                Play song
+            </button>
+        </div>
+
+        <button type="button" class="it-link" data-report="@Model.Id">Report</button>
+    </div>
+</dialog>

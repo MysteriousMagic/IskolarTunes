@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128183449_AddSettingsAndProfile";
+    public override string LastMigrationId => "20261130020751_ModelDriftCheck";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -129,6 +129,84 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("[NormalizedUserName] IS NOT NULL");
 
                 b.ToTable("AspNetUsers");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.Dedication", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("FromName")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.Property<string>("FromUserId")
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<bool>("IsAnonymous")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("IsHidden")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasMaxLength(140)
+                    .HasColumnType("nvarchar(140)");
+
+                b.Property<string>("ToName")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.Property<int?>("TrackId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TrackId");
+
+                b.HasIndex("FromUserId", "CreatedAt");
+
+                b.ToTable("Dedications");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.DedicationReport", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("DedicationId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<string>("ReporterUserId")
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DedicationId");
+
+                b.HasIndex("ReporterUserId");
+
+                b.ToTable("DedicationReports");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.Playlist", b =>
@@ -489,6 +567,41 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("IskolarTunes.Models.Dedication", b =>
+            {
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "FromUser")
+                    .WithMany()
+                    .HasForeignKey("FromUserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("IskolarTunes.Models.Track", "Track")
+                    .WithMany("Dedications")
+                    .HasForeignKey("TrackId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.Navigation("FromUser");
+
+                b.Navigation("Track");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.DedicationReport", b =>
+            {
+                b.HasOne("IskolarTunes.Models.Dedication", "Dedication")
+                    .WithMany()
+                    .HasForeignKey("DedicationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "Reporter")
+                    .WithMany()
+                    .HasForeignKey("ReporterUserId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Dedication");
+
+                b.Navigation("Reporter");
+            });
+
         modelBuilder.Entity("IskolarTunes.Models.Playlist", b =>
             {
                 b.HasOne("IskolarTunes.Models.ApplicationUser", "Owner")
@@ -653,6 +766,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("IskolarTunes.Models.Track", b =>
             {
+                b.Navigation("Dedications");
+
                 b.Navigation("Likes");
 
                 b.Navigation("PlaylistTracks");

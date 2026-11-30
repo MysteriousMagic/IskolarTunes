@@ -1,4 +1,5 @@
 using IskolarTunes.Data;
+using IskolarTunes.Services;
 using IskolarTunes.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -16,6 +17,7 @@ public class TracksController : Controller
     private readonly ILogger<TracksController> _logger;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IWebHostEnvironment _env;
+    private readonly DedicationService _dedications;
 
     private static readonly string[] AudioExtensions = { ".mp3", ".wav", ".ogg", ".m4a" };
     private static readonly string[] ImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
@@ -25,12 +27,14 @@ public class TracksController : Controller
     public TracksController(ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         IWebHostEnvironment env,
+        DedicationService dedications,
         ILogger<TracksController> logger)
     {
         _context = context;
         _logger = logger;
         _userManager = userManager;
         _env = env;
+        _dedications = dedications;
     }
 
     [HttpGet]
@@ -326,8 +330,13 @@ public class TracksController : Controller
         var audioPath = track.AudioFilePath;
         var coverPath = track.CoverImagePath;
 
-        _context.Tracks.Remove(track);
-        await _context.SaveChangesAsync();
+        await using (var transaction = await _context.Database.BeginTransactionAsync())
+        {
+            await _dedications.HideForTrackAsync(id);
+            _context.Tracks.Remove(track);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
 
         DeleteFile(audioPath, "audio");
         DeleteFile(coverPath, "covers");

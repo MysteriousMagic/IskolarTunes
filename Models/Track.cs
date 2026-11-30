@@ -32,4 +32,5 @@ public class Track
 
     public ICollection<TrackLike> Likes { get; set; } = new List<TrackLike>();
     public ICollection<TrackPlay> Plays { get; set; } = new List<TrackPlay>();
+    public ICollection<Dedication> Dedications { get; set; } = new List<Dedication>();
 }
