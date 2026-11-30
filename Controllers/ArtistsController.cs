@@ -2,7 +2,9 @@
 using IskolarTunes.Services;
 using IskolarTunes.ViewModels;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
@@ -13,19 +15,28 @@ public class ArtistsController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly ProfileService _profiles;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly ArtistAccountService _artistAccounts;
 
-    public ArtistsController(ApplicationDbContext context, ProfileService profiles)
+    public ArtistsController(
+        ApplicationDbContext context,
+        ProfileService profiles,
+        UserManager<ApplicationUser> userManager,
+        ArtistAccountService artistAccounts)
     {
         _context = context;
         _profiles = profiles;
+        _userManager = userManager;
+        _artistAccounts = artistAccounts;
     }
 
     [HttpGet("artists/{id}")]
     public async Task<IActionResult> Details(string id)
     {
         var artist = await _context.Users.AsNoTracking()
-            .Where(u => u.Id == id)
-            .Select(u => new { u.Id, u.FullName })
+            .Where(u => u.Id == id && u.ArtistProfile != null
+                && u.ArtistProfile.Status == ArtistStatus.Approved)
+            .Select(u => new { u.Id, Name = u.ArtistProfile!.StageName })
             .FirstOrDefaultAsync();
 
         if (artist == null) return NotFound();
@@ -56,7 +67,7 @@ public class ArtistsController : Controller
         var vm = new ArtistViewModel
         {
             Id = artist.Id,
-            Name = artist.FullName ?? string.Empty,
+            Name = artist.Name,
             College = profile?.College,
             IsMe = artist.Id == me,
             Profile = profile,
@@ -66,5 +77,78 @@ public class ArtistsController : Controller
         };
 
         return View(vm);
+    }
+
+    [HttpGet("artists/become")]
+    public async Task<IActionResult> Become()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        var status = await _artistAccounts.GetStatusAsync(user.Id);
+        if (status == ArtistStatus.Approved) return LocalRedirect("/studio");
+        if (status == ArtistStatus.Pending)
+            return RedirectToPage("/Account/ArtistPending", new { area = "Identity" });
+        if (status != null) return Forbid();
+
+        ViewBag.Colleges = new SelectList(Colleges.Choices, Colleges.ForTrackMetadata(user.College));
+        return View(new ArtistBecomeViewModel
+        {
+            StageName = user.FullName,
+            College = Colleges.ForTrackMetadata(user.College)
+        });
+    }
+
+    [HttpPost("artists/become"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Become(ArtistBecomeViewModel model)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        var status = await _artistAccounts.GetStatusAsync(user.Id);
+        if (status == ArtistStatus.Approved) return LocalRedirect("/studio");
+        if (status == ArtistStatus.Pending)
+            return RedirectToPage("/Account/ArtistPending", new { area = "Identity" });
+        if (status != null) return Forbid();
+
+        model.StageName = model.StageName?.Trim() ?? string.Empty;
+        if (!Colleges.Choices.Contains(model.College, StringComparer.Ordinal))
+            ModelState.AddModelError(nameof(model.College), "Choose a valid college.");
+        if (!model.RightsConfirmed)
+            ModelState.AddModelError(nameof(model.RightsConfirmed), "Confirm that you own the rights to the music you upload.");
+
+        ViewBag.Colleges = new SelectList(Colleges.Choices, model.College);
+        if (!ModelState.IsValid) return View(model);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var roleResult = await _userManager.AddToRoleAsync(user, RoleNames.Artist);
+        if (!roleResult.Succeeded)
+        {
+            await transaction.RollbackAsync();
+            foreach (var error in roleResult.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+            return View(model);
+        }
+
+        var profileResult = await _artistAccounts.CreatePendingProfileAsync(user.Id, model.StageName);
+        if (!profileResult.Ok)
+        {
+            await transaction.RollbackAsync();
+            ModelState.AddModelError(nameof(model.StageName), profileResult.Message!);
+            return View(model);
+        }
+
+        user.College = model.College;
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            await transaction.RollbackAsync();
+            foreach (var error in updateResult.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
+            return View(model);
+        }
+
+        await transaction.CommitAsync();
+        return RedirectToPage("/Account/ArtistPending", new { area = "Identity" });
     }
 }

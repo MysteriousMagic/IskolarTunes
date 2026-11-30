@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130071719_AddTrackMetadata";
+    public override string LastMigrationId => "20261130080851_AddArtistAccounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -129,6 +129,44 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("[NormalizedUserName] IS NOT NULL");
 
                 b.ToTable("AspNetUsers");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.ArtistProfile", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<bool>("IsVerified")
+                    .HasColumnType("bit");
+
+                b.Property<string>("StageName")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("nvarchar(60)")
+                    .UseCollation("Latin1_General_100_CI_AS");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StageName")
+                    .IsUnique();
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("ArtistProfiles");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.Dedication", b =>
@@ -703,6 +741,17 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("IskolarTunes.Models.ArtistProfile", b =>
+            {
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "User")
+                    .WithOne("ArtistProfile")
+                    .HasForeignKey("IskolarTunes.Models.ArtistProfile", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("IskolarTunes.Models.Dedication", b =>
             {
                 b.HasOne("IskolarTunes.Models.ApplicationUser", "FromUser")
@@ -929,6 +978,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("IskolarTunes.Models.ApplicationUser", b =>
             {
+                b.Navigation("ArtistProfile");
+
                 b.Navigation("SocialLinks");
             });
 

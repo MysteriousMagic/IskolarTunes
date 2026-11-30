@@ -1,0 +1,31 @@
+@model IskolarTunes.ViewModels.ArtistBecomeViewModel
+@{
+    ViewData["Title"] = "Become an artist";
+}
+
+<section class="it-card p-4" aria-labelledby="becomeArtistTitle">
+    <h1 class="it-h2" id="becomeArtistTitle">Become an artist</h1>
+    <p>Apply for an IskolarTunes artist account. An admin will review your account before you can publish tracks.</p>
+    <form asp-action="Become" method="post" class="it-auth-form">
+        <div asp-validation-summary="ModelOnly" class="it-auth-alert" role="alert"></div>
+        <div class="it-auth-field">
+            <label asp-for="StageName" class="form-label">Stage name</label>
+            <input asp-for="StageName" class="it-auth-in" autocomplete="nickname" />
+            <span asp-validation-for="StageName" class="it-auth-err"></span>
+        </div>
+        <div class="it-auth-field">
+            <label asp-for="College" class="form-label">College</label>
+            <select asp-for="College" asp-items="ViewBag.Colleges" class="it-auth-in"></select>
+            <span asp-validation-for="College" class="it-auth-err"></span>
+        </div>
+        <label class="it-auth-chk">
+            <input asp-for="RightsConfirmed" /> I only upload original music that I own the rights to.
+        </label>
+        <span asp-validation-for="RightsConfirmed" class="it-auth-err"></span>
+        <button type="submit" class="it-auth-go">Create artist account</button>
+    </form>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

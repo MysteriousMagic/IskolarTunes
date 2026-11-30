@@ -23,7 +23,10 @@ public class MediaController : Controller
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var fileName = await _context.Tracks.AsNoTracking()
-            .Where(t => t.Id == id && (t.Visibility == TrackVisibility.Public || t.UploaderId == userId))
+            .Where(t => t.Id == id && (t.UploaderId == userId
+                || (t.Visibility == TrackVisibility.Public
+                    && t.Uploader!.ArtistProfile != null
+                    && t.Uploader.ArtistProfile.Status == ArtistStatus.Approved)))
             .Select(t => t.AudioFilePath)
             .FirstOrDefaultAsync();
 
@@ -35,7 +38,10 @@ public class MediaController : Controller
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var fileName = await _context.Tracks.AsNoTracking()
-            .Where(t => t.Id == id && (t.Visibility == TrackVisibility.Public || t.UploaderId == userId))
+            .Where(t => t.Id == id && (t.UploaderId == userId
+                || (t.Visibility == TrackVisibility.Public
+                    && t.Uploader!.ArtistProfile != null
+                    && t.Uploader.ArtistProfile.Status == ArtistStatus.Approved)))
             .Select(t => t.CoverImagePath)
             .FirstOrDefaultAsync();
 

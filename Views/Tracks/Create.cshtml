@@ -4,6 +4,10 @@
 }
 
 <h1 class="h3">Upload track</h1>
+@if (ViewData["DraftOnly"] is true)
+{
+    <div class="alert alert-info" role="status">Your artist application is pending. Uploads are saved as drafts and cannot be published yet.</div>
+}
 
 <div class="row">
     <div class="col-md-6">

@@ -18,6 +18,7 @@ public class TracksController : Controller
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IWebHostEnvironment _env;
     private readonly DedicationService _dedications;
+    private readonly ArtistAccountService _artistAccounts;
 
     private static readonly string[] AudioExtensions = { ".mp3", ".wav", ".ogg", ".m4a" };
     private static readonly string[] ImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
@@ -28,6 +29,7 @@ public class TracksController : Controller
         UserManager<ApplicationUser> userManager,
         IWebHostEnvironment env,
         DedicationService dedications,
+        ArtistAccountService artistAccounts,
         ILogger<TracksController> logger)
     {
         _context = context;
@@ -35,6 +37,7 @@ public class TracksController : Controller
         _userManager = userManager;
         _env = env;
         _dedications = dedications;
+        _artistAccounts = artistAccounts;
     }
 
     [HttpGet]
@@ -48,7 +51,7 @@ public class TracksController : Controller
             {
                 Id = t.Id,
                 Title = t.Title,
-                ArtistName = t.Uploader!.FullName,
+                ArtistName = t.Uploader!.ArtistProfile!.StageName,
                 WeeklyPlays = t.Plays.Count(p => p.PlayedAt >= since),
                 LikeCount = t.Likes.Count(),
                 LikedByMe = t.Likes.Any(l => l.UserId == userId)
@@ -139,7 +142,8 @@ public class TracksController : Controller
     {
         var query = _context.Tracks
             .PublicTracks()
-            .Include(t => t.Uploader)
+            .Include(t => t.Uploader!)
+                .ThenInclude(u => u.ArtistProfile)
             .Include(t => t.Likes)
             .AsQueryable();
 
@@ -148,7 +152,7 @@ public class TracksController : Controller
             query = query.Where(t =>
                 t.Title.Contains(search) ||
                 (t.Genre != null && t.Genre.Contains(search)) ||
-                t.Uploader!.FullName.Contains(search));
+                t.Uploader!.ArtistProfile!.StageName.Contains(search));
         }
 
         ViewData["Search"] = search;
@@ -164,7 +168,8 @@ public class TracksController : Controller
 
         var track = await _context.Tracks
             .PublicTracks()
-            .Include(t => t.Uploader)
+            .Include(t => t.Uploader!)
+                .ThenInclude(u => u.ArtistProfile)
             .Include(t => t.Likes)
             .FirstOrDefaultAsync(t => t.Id == id);
 
@@ -174,13 +179,23 @@ public class TracksController : Controller
     }
 
     // CREATE
-    public IActionResult Create() => View(new TrackFormViewModel());
+    public async Task<IActionResult> Create()
+    {
+        var artistStatus = await GetCurrentArtistStatusAsync();
+        if (artistStatus is not (ArtistStatus.Pending or ArtistStatus.Approved)) return Forbid();
+        SetCreateNotice(artistStatus);
+        return View(new TrackFormViewModel());
+    }
 
     [HttpPost, ValidateAntiForgeryToken]
     [RequestSizeLimit(30_000_000)]
     [RequestFormLimits(MultipartBodyLengthLimit = 30_000_000)]
     public async Task<IActionResult> Create(TrackFormViewModel vm)
     {
+        var artistStatus = await GetCurrentArtistStatusAsync();
+        if (artistStatus is not (ArtistStatus.Pending or ArtistStatus.Approved)) return Forbid();
+        SetCreateNotice(artistStatus);
+
         if (vm.AudioFile == null)
             ModelState.AddModelError(nameof(vm.AudioFile), "Please choose an audio file.");
         else
@@ -199,9 +214,10 @@ public class TracksController : Controller
             Genre = vm.Genre,
             Description = vm.Description,
             College = Colleges.ForTrackMetadata(uploader?.College),
+            Visibility = artistStatus == ArtistStatus.Approved ? TrackVisibility.Public : TrackVisibility.Draft,
             FileFormat = Path.GetExtension(vm.AudioFile!.FileName).TrimStart('.').ToUpperInvariant(),
             OriginalFileName = Path.GetFileName(vm.AudioFile.FileName),
-            FirstPublishedAt = DateTime.UtcNow,
+            FirstPublishedAt = artistStatus == ArtistStatus.Approved ? DateTime.UtcNow : null,
             UploaderId = _userManager.GetUserId(User)!
         };
         int trackId;
@@ -227,8 +243,10 @@ public class TracksController : Controller
             throw;
         }
 
-        TempData["Success"] = "Track uploaded.";
-        return RedirectToAction(nameof(Details), new { id = trackId });
+        TempData["Success"] = artistStatus == ArtistStatus.Approved ? "Track uploaded." : "Draft saved.";
+        return artistStatus == ArtistStatus.Approved
+            ? RedirectToAction(nameof(Details), new { id = trackId })
+            : RedirectToAction(nameof(Edit), new { id = trackId });
     }
 
     // UPDATE
@@ -311,8 +329,10 @@ public class TracksController : Controller
         if (vm.CoverImage != null)
             DeleteFile(oldCoverImagePath, "covers");
 
-        TempData["Success"] = "Track updated.";
-        return RedirectToAction(nameof(Details), new { id = track.Id });
+        TempData["Success"] = track.Visibility == TrackVisibility.Draft ? "Draft updated." : "Track updated.";
+        return track.Visibility == TrackVisibility.Draft
+            ? RedirectToAction(nameof(Edit), new { id = track.Id })
+            : RedirectToAction(nameof(Details), new { id = track.Id });
     }
 
     // DELETE
@@ -368,6 +388,19 @@ public class TracksController : Controller
     }
 
     private bool IsOwner(Track track) => track.UploaderId == _userManager.GetUserId(User);
+
+    private async Task<ArtistStatus?> GetCurrentArtistStatusAsync()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null || !await _userManager.IsInRoleAsync(user, RoleNames.Artist)) return null;
+        return await _artistAccounts.GetStatusAsync(user.Id);
+    }
+
+    private void SetCreateNotice(ArtistStatus? status)
+    {
+        if (status == ArtistStatus.Pending)
+            ViewData["DraftOnly"] = true;
+    }
 
     private async Task ValidateFileAsync(IFormFile file, string field, string[] allowed, long maxBytes, string kind)
     {

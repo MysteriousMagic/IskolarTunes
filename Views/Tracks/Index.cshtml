@@ -59,7 +59,7 @@ else
                             }
                         </td>
                         <td>@item.Title</td>
-                        <td>@item.Uploader?.FullName</td>
+                        <td>@item.Uploader?.ArtistProfile?.StageName</td>
                         <td>@item.Genre</td>
                         <td>@item.UploadedAt.ToString("MMM d, yyyy")</td>
                         <td>
@@ -74,7 +74,7 @@ else
                         </td>
                         <td><audio controls preload="none" data-track-id="@item.Id"
                                    data-play-url="@Url.Action("RecordPlay", "Tracks", new { id = item.Id })"
-                                   aria-label="Audio player for @item.Title by @(item.Uploader?.FullName ?? "Unknown artist")"
+                                   aria-label="Audio player for @item.Title by @(item.Uploader?.ArtistProfile?.StageName ?? "Unknown artist")"
                                    src="@Url.Action("Audio", "Media", new { id = item.Id })" style="max-width:220px"></audio></td>
                         <td class="text-nowrap">
                             <a asp-action="Details" asp-route-id="@item.Id">Details</a>

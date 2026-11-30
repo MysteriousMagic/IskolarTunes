@@ -28,6 +28,7 @@ public class ExternalLoginModel : PageModel
     private readonly IUserStore<ApplicationUser> _userStore;
     private readonly IUserEmailStore<ApplicationUser> _emailStore;
     private readonly IEmailSender _emailSender;
+    private readonly ApplicationDbContext _db;
     private readonly ILogger<ExternalLoginModel> _logger;
 
     public ExternalLoginModel(
@@ -35,7 +36,8 @@ public class ExternalLoginModel : PageModel
         UserManager<ApplicationUser> userManager,
         IUserStore<ApplicationUser> userStore,
         ILogger<ExternalLoginModel> logger,
-        IEmailSender emailSender)
+        IEmailSender emailSender,
+        ApplicationDbContext db)
     {
         _signInManager = signInManager;
         _userManager = userManager;
@@ -43,6 +45,7 @@ public class ExternalLoginModel : PageModel
         _emailStore = GetEmailStore();
         _logger = logger;
         _emailSender = emailSender;
+        _db = db;
     }
 
     /// <summary>
@@ -156,12 +159,17 @@ public class ExternalLoginModel : PageModel
             await _userStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
             await _emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
 
+            await using var transaction = await _db.Database.BeginTransactionAsync();
             var result = await _userManager.CreateAsync(user);
             if (result.Succeeded)
             {
-                result = await _userManager.AddLoginAsync(user, info);
+                result = await _userManager.AddToRoleAsync(user, RoleNames.Listener);
+                if (result.Succeeded)
+                    result = await _userManager.AddLoginAsync(user, info);
+
                 if (result.Succeeded)
                 {
+                    await transaction.CommitAsync();
                     _logger.LogInformation("User created an account using {Name} provider.", info.LoginProvider);
 
                     var userId = await _userManager.GetUserIdAsync(user);
@@ -185,6 +193,8 @@ public class ExternalLoginModel : PageModel
                     await _signInManager.SignInAsync(user, isPersistent: false, info.LoginProvider);
                     return LocalRedirect(returnUrl);
                 }
+
+                await transaction.RollbackAsync();
             }
             foreach (var error in result.Errors)
             {

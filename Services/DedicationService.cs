@@ -39,7 +39,9 @@ public class DedicationService
 
         return await _db.Dedications.AsNoTracking()
             .Where(d => !d.IsHidden && d.TrackId != null && d.Track != null
-                && d.Track.Visibility == TrackVisibility.Public)
+                && d.Track.Visibility == TrackVisibility.Public
+                && d.Track.Uploader!.ArtistProfile != null
+                && d.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)
             .OrderByDescending(d => d.CreatedAt)
             .ThenByDescending(d => d.Id)
             .Take(take)
@@ -59,7 +61,9 @@ public class DedicationService
     {
         return await _db.Dedications.AsNoTracking()
             .Where(d => d.Id == id && !d.IsHidden && d.TrackId != null
-                && d.Track != null && d.Track.Visibility == TrackVisibility.Public)
+                && d.Track != null && d.Track.Visibility == TrackVisibility.Public
+                && d.Track.Uploader!.ArtistProfile != null
+                && d.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)
             .Select(d => new DedicationDetailsViewModel
             {
                 Id = d.Id,
@@ -68,7 +72,7 @@ public class DedicationService
                 FromDisplay = d.FromName,
                 TrackId = d.TrackId!.Value,
                 TrackTitle = d.Track!.Title,
-                TrackArtist = d.Track.Uploader!.FullName
+                TrackArtist = d.Track.Uploader!.ArtistProfile!.StageName
             })
             .FirstOrDefaultAsync();
     }
@@ -83,7 +87,7 @@ public class DedicationService
             {
                 Id = t.Id,
                 Title = t.Title,
-                ArtistName = t.Uploader!.FullName
+                ArtistName = t.Uploader!.ArtistProfile!.StageName
             })
             .ToListAsync();
     }
@@ -147,7 +151,10 @@ public class DedicationService
             return DedicationOperationResult.Fail("Reason is too long.");
 
         var isVisible = await _db.Dedications.AnyAsync(d =>
-            d.Id == dedicationId && !d.IsHidden && d.TrackId != null);
+            d.Id == dedicationId && !d.IsHidden && d.TrackId != null
+            && d.Track != null && d.Track.Visibility == TrackVisibility.Public
+            && d.Track.Uploader!.ArtistProfile != null
+            && d.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved);
         if (!isVisible)
             return DedicationOperationResult.Fail("Dedication not found.", StatusCodes.Status404NotFound);
 

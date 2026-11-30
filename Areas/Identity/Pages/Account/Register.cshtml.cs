@@ -27,6 +27,7 @@ public class RegisterModel : PageModel
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IUserStore<ApplicationUser> _userStore;
     private readonly IUserEmailStore<ApplicationUser> _emailStore;
+    private readonly ApplicationDbContext _db;
     private readonly ILogger<RegisterModel> _logger;
     private readonly IEmailSender _emailSender;
 
@@ -35,7 +36,8 @@ public class RegisterModel : PageModel
         IUserStore<ApplicationUser> userStore,
         SignInManager<ApplicationUser> signInManager,
         ILogger<RegisterModel> logger,
-        IEmailSender emailSender)
+        IEmailSender emailSender,
+        ApplicationDbContext db)
     {
         _userManager = userManager;
         _userStore = userStore;
@@ -43,6 +45,7 @@ public class RegisterModel : PageModel
         _signInManager = signInManager;
         _logger = logger;
         _emailSender = emailSender;
+        _db = db;
     }
 
     /// <summary>
@@ -120,10 +123,21 @@ public class RegisterModel : PageModel
 
             await _userStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
             await _emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
+            await using var transaction = await _db.Database.BeginTransactionAsync();
             var result = await _userManager.CreateAsync(user, Input.Password);
 
             if (result.Succeeded)
             {
+                var roleResult = await _userManager.AddToRoleAsync(user, RoleNames.Listener);
+                if (!roleResult.Succeeded)
+                {
+                    await transaction.RollbackAsync();
+                    foreach (var error in roleResult.Errors)
+                        ModelState.AddModelError(string.Empty, error.Description);
+                    return Page();
+                }
+
+                await transaction.CommitAsync();
                 _logger.LogInformation("User created a new account with password.");
 
                 var userId = await _userManager.GetUserIdAsync(user);

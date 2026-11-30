@@ -1,0 +1,40 @@
+using IskolarTunes.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace IskolarTunes.Areas.Identity.Pages.Account;
+
+[Authorize(Policy = "AnyArtist")]
+public class ArtistPendingModel : PageModel
+{
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly ArtistAccountService _artists;
+
+    public ArtistPendingModel(
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
+        ArtistAccountService artists)
+    {
+        _userManager = userManager;
+        _signInManager = signInManager;
+        _artists = artists;
+    }
+
+    public async Task<IActionResult> OnGetAsync()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        var status = await _artists.GetStatusAsync(user.Id);
+        if (status == ArtistStatus.Approved)
+            return LocalRedirect("/studio");
+        if (status == ArtistStatus.Pending)
+            return Page();
+
+        await _signInManager.SignOutAsync();
+        return RedirectToPage("./ArtistLogin");
+    }
+}

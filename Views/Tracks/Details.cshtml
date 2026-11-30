@@ -23,14 +23,14 @@
     </div>
     <div class="col-md-8">
         <h1 class="h3">@Model.Title</h1>
-        <p class="text-muted mb-1">by @Model.Uploader?.FullName</p>
+        <p class="text-muted mb-1">by @Model.Uploader?.ArtistProfile?.StageName</p>
         <p class="mb-1">Genre: @(Model.Genre ?? "Not set")</p>
         <p class="mb-3">Uploaded: @Model.UploadedAt.ToString("MMM d, yyyy")</p>
         <p>@Model.Description</p>
         <audio controls src="@Url.Action("Audio", "Media", new { id = Model.Id })"
                data-track-id="@Model.Id"
                data-play-url="@Url.Action("RecordPlay", "Tracks", new { id = Model.Id })"
-               aria-label="Audio player for @Model.Title by @(Model.Uploader?.FullName ?? "Unknown artist")"
+               aria-label="Audio player for @Model.Title by @(Model.Uploader?.ArtistProfile?.StageName ?? "Unknown artist")"
                class="w-100 my-3"></audio>
 
         <div class="d-flex flex-wrap align-items-center gap-2">

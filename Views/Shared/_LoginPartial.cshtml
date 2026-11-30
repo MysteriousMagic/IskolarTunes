@@ -2,6 +2,7 @@
 @using IskolarTunes.Models
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
+@inject IskolarTunes.Services.ArtistAccountService ArtistAccounts
 
 @if (SignInManager.IsSignedIn(User))
 {
@@ -22,6 +23,22 @@
         <ul class="dropdown-menu dropdown-menu-end it-menu">
             <li class="it-menu-head">@display</li>
             <li><a class="dropdown-item" asp-area="" asp-controller="Settings" asp-action="Index">Settings</a></li>
+            @if (appUser != null && await UserManager.IsInRoleAsync(appUser, RoleNames.Artist))
+            {
+                var artistStatus = await ArtistAccounts.GetStatusAsync(appUser.Id);
+                if (artistStatus == ArtistStatus.Pending)
+                {
+                    <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/ArtistPending">Artist application status</a></li>
+                }
+                else if (artistStatus == ArtistStatus.Approved)
+                {
+                    <li><a class="dropdown-item" href="/studio">Artist Studio</a></li>
+                }
+            }
+            else
+            {
+                <li><a class="dropdown-item" asp-area="" asp-controller="Artists" asp-action="Become">Become an artist</a></li>
+            }
             <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/TwoFactorAuthentication">Two-factor authentication</a></li>
             <li><hr class="dropdown-divider" /></li>
             <li>

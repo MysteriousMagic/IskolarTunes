@@ -1,6 +1,8 @@
 using System.Threading.RateLimiting;
+using IskolarTunes.Authorization;
 using IskolarTunes.Data;
 using IskolarTunes.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -43,6 +45,8 @@ builder.Services.AddRazorPages(options =>
         "/Account/Login",
         "/Account/LoginWith2fa",
         "/Account/LoginWithRecoveryCode",
+        "/Account/ArtistLogin",
+        "/Account/ArtistRegister",
         "/Account/Register",
         "/Account/ExternalLogin",
         "/Account/ForgotPassword",
@@ -78,6 +82,17 @@ builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<DedicationService>();
 builder.Services.AddScoped<TrackMetadataService>();
+builder.Services.AddScoped<ArtistAccountService>();
+builder.Services.AddScoped<IAuthorizationHandler, ApprovedArtistHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AnyArtist", policy => policy.RequireRole(RoleNames.Artist));
+    options.AddPolicy("ApprovedArtist", policy =>
+    {
+        policy.RequireRole(RoleNames.Artist);
+        policy.AddRequirements(new ApprovedArtistRequirement());
+    });
+});
 
 builder.Services.AddScoped<LoginAlertService>();
 builder.Services.ConfigureApplicationCookie(options =>

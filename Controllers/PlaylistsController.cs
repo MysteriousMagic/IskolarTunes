@@ -28,7 +28,10 @@ public class PlaylistsController : Controller
 
         var playlists = await _context.Playlists
             .Include(p => p.Owner)
-            .Include(p => p.PlaylistTracks.Where(pt => pt.Track != null && pt.Track.Visibility == TrackVisibility.Public))
+            .Include(p => p.PlaylistTracks.Where(pt => pt.Track != null
+                && pt.Track.Visibility == TrackVisibility.Public
+                && pt.Track.Uploader!.ArtistProfile != null
+                && pt.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved))
             .Where(p => p.IsPublic || p.OwnerId == userId)
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
@@ -42,13 +45,16 @@ public class PlaylistsController : Controller
         var likedTracks = likedFirst
             ? await _context.TrackLikes
                 .AsNoTracking()
-                .Where(l => l.UserId == userId && l.Track != null && l.Track.Visibility == TrackVisibility.Public)
+                .Where(l => l.UserId == userId && l.Track != null
+                    && l.Track.Visibility == TrackVisibility.Public
+                    && l.Track.Uploader!.ArtistProfile != null
+                    && l.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)
                 .OrderByDescending(l => l.LikedAt)
                 .Select(l => new LikedTrackViewModel
                 {
                     Id = l.Track!.Id,
                     Title = l.Track.Title,
-                    ArtistName = l.Track.Uploader!.FullName,
+                    ArtistName = l.Track.Uploader!.ArtistProfile!.StageName,
                     HasCover = l.Track.CoverImagePath != null
                 })
                 .ToListAsync()
@@ -73,10 +79,14 @@ public class PlaylistsController : Controller
         var playlist = await _context.Playlists
             .Include(p => p.Owner)
             .Include(p => p.PlaylistTracks
-                .Where(pt => pt.Track != null && pt.Track.Visibility == TrackVisibility.Public)
+                .Where(pt => pt.Track != null
+                    && pt.Track.Visibility == TrackVisibility.Public
+                    && pt.Track.Uploader!.ArtistProfile != null
+                    && pt.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)
                 .OrderBy(pt => pt.Position))
                 .ThenInclude(pt => pt.Track!)
-                    .ThenInclude(t => t.Uploader)
+                    .ThenInclude(t => t.Uploader!)
+                        .ThenInclude(u => u.ArtistProfile)
             .FirstOrDefaultAsync(p => p.Id == id);
 
         if (playlist == null) return NotFound();

@@ -53,7 +53,7 @@ else
                     <tr>
                         <td>@pt.Position</td>
                         <td><a asp-controller="Tracks" asp-action="Details" asp-route-id="@pt.TrackId">@pt.Track?.Title</a></td>
-                        <td>@pt.Track?.Uploader?.FullName</td>
+                        <td>@pt.Track?.Uploader?.ArtistProfile?.StageName</td>
                         <td>
                             <div class="tt">
                                 <partial name="~/Views/Tracks/_LikeButton.cshtml" model="@(new IskolarTunes.ViewModels.LikeButtonViewModel
@@ -66,7 +66,7 @@ else
                         </td>
                         <td><audio controls preload="none" data-track-id="@pt.TrackId"
                                    data-play-url="@Url.Action("RecordPlay", "Tracks", new { id = pt.TrackId })"
-                                   aria-label="Audio player for @pt.Track?.Title by @(pt.Track?.Uploader?.FullName ?? "Unknown artist")"
+                                   aria-label="Audio player for @pt.Track?.Title by @(pt.Track?.Uploader?.ArtistProfile?.StageName ?? "Unknown artist")"
                                    src="@Url.Action("Audio", "Media", new { id = pt.TrackId })" style="max-width:220px"></audio></td>
                         <td>
                             @if (isOwner)

@@ -33,4 +33,5 @@ public class ApplicationUser : IdentityUser
     public ProfileField PublicFields { get; set; } = ProfileField.FullName | ProfileField.College;
 
     public ICollection<UserSocialLink> SocialLinks { get; set; } = new List<UserSocialLink>();
+    public ArtistProfile? ArtistProfile { get; set; }
 }

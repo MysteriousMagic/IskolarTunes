@@ -23,6 +23,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<TrackGenre> TrackGenres => Set<TrackGenre>();
     public DbSet<Release> Releases => Set<Release>();
+    public DbSet<ArtistProfile> ArtistProfiles => Set<ArtistProfile>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -75,6 +76,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .WithMany()
                 .HasForeignKey(r => r.OwnerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ArtistProfile>(e =>
+        {
+            e.Property(profile => profile.StageName)
+                .UseCollation("Latin1_General_100_CI_AS");
+            e.HasIndex(profile => profile.UserId).IsUnique();
+            e.HasIndex(profile => profile.StageName).IsUnique();
+            e.HasOne(profile => profile.User)
+                .WithOne(user => user.ArtistProfile)
+                .HasForeignKey<ArtistProfile>(profile => profile.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<UserSetting>(e =>
