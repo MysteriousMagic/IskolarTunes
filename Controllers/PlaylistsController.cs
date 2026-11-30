@@ -28,7 +28,7 @@ public class PlaylistsController : Controller
 
         var playlists = await _context.Playlists
             .Include(p => p.Owner)
-            .Include(p => p.PlaylistTracks)
+            .Include(p => p.PlaylistTracks.Where(pt => pt.Track != null && pt.Track.Visibility == TrackVisibility.Public))
             .Where(p => p.IsPublic || p.OwnerId == userId)
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
@@ -42,7 +42,7 @@ public class PlaylistsController : Controller
         var likedTracks = likedFirst
             ? await _context.TrackLikes
                 .AsNoTracking()
-                .Where(l => l.UserId == userId)
+                .Where(l => l.UserId == userId && l.Track != null && l.Track.Visibility == TrackVisibility.Public)
                 .OrderByDescending(l => l.LikedAt)
                 .Select(l => new LikedTrackViewModel
                 {
@@ -72,7 +72,9 @@ public class PlaylistsController : Controller
 
         var playlist = await _context.Playlists
             .Include(p => p.Owner)
-            .Include(p => p.PlaylistTracks.OrderBy(pt => pt.Position))
+            .Include(p => p.PlaylistTracks
+                .Where(pt => pt.Track != null && pt.Track.Visibility == TrackVisibility.Public)
+                .OrderBy(pt => pt.Position))
                 .ThenInclude(pt => pt.Track!)
                     .ThenInclude(t => t.Uploader)
             .FirstOrDefaultAsync(p => p.Id == id);
@@ -99,6 +101,7 @@ public class PlaylistsController : Controller
         {
             var existingIds = playlist.PlaylistTracks.Select(pt => pt.TrackId).ToList();
             var available = await _context.Tracks
+                .PublicTracks()
                 .Where(t => !existingIds.Contains(t.Id))
                 .OrderBy(t => t.Title)
                 .Select(t => new { t.Id, t.Title })
@@ -226,7 +229,7 @@ public class PlaylistsController : Controller
         if (playlist == null) return NotFound();
         if (!IsOwner(playlist)) return Forbid();
 
-        if (!await _context.Tracks.AnyAsync(t => t.Id == trackId)) return NotFound();
+        if (!await _context.Tracks.PublicTracks().AnyAsync(t => t.Id == trackId)) return NotFound();
 
         var alreadyAdded = await _context.PlaylistTracks
             .AnyAsync(pt => pt.PlaylistId == playlistId && pt.TrackId == trackId);

@@ -33,7 +33,7 @@ public class ArtistsController : Controller
         var me = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
         var profile = await _profiles.GetPublicAsync(id, me);
 
-        var tracks = await _context.Tracks.AsNoTracking()
+        var tracks = await _context.Tracks.AsNoTracking().PublicTracks()
             .Where(t => t.UploaderId == id)
             .OrderByDescending(t => t.UploadedAt)
             .Select(t => new ArtistTrackViewModel

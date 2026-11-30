@@ -43,7 +43,7 @@ public class TracksController : Controller
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var since = DateTime.UtcNow.AddDays(-7);
 
-        var items = await _context.Tracks
+        var items = await _context.Tracks.PublicTracks()
             .Select(t => new TrendingTrackViewModel
             {
                 Id = t.Id,
@@ -67,7 +67,7 @@ public class TracksController : Controller
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userId == null) return Challenge();
-        if (!await _context.Tracks.AnyAsync(t => t.Id == id)) return NotFound();
+        if (!await _context.Tracks.PublicTracks().AnyAsync(t => t.Id == id)) return NotFound();
 
         var like = await _context.TrackLikes
             .FirstOrDefaultAsync(l => l.TrackId == id && l.UserId == userId);
@@ -107,6 +107,7 @@ public class TracksController : Controller
 
         // Lock this track row so simultaneous play requests for it run one at a time.
         var trackFound = await _context.Tracks
+            .PublicTracks()
             .Where(t => t.Id == id)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.PlayCount, t => t.PlayCount));
 
@@ -137,6 +138,7 @@ public class TracksController : Controller
     public async Task<IActionResult> Index(string? search)
     {
         var query = _context.Tracks
+            .PublicTracks()
             .Include(t => t.Uploader)
             .Include(t => t.Likes)
             .AsQueryable();
@@ -161,6 +163,7 @@ public class TracksController : Controller
         if (id == null) return NotFound();
 
         var track = await _context.Tracks
+            .PublicTracks()
             .Include(t => t.Uploader)
             .Include(t => t.Likes)
             .FirstOrDefaultAsync(t => t.Id == id);
@@ -189,11 +192,16 @@ public class TracksController : Controller
         if (!ModelState.IsValid) return View(vm);
 
         var savedFiles = new List<(string FileName, string Folder)>();
+        var uploader = await _userManager.GetUserAsync(User);
         var track = new Track
         {
             Title = vm.Title,
             Genre = vm.Genre,
             Description = vm.Description,
+            College = Colleges.ForTrackMetadata(uploader?.College),
+            FileFormat = Path.GetExtension(vm.AudioFile!.FileName).TrimStart('.').ToUpperInvariant(),
+            OriginalFileName = Path.GetFileName(vm.AudioFile.FileName),
+            FirstPublishedAt = DateTime.UtcNow,
             UploaderId = _userManager.GetUserId(User)!
         };
         int trackId;
@@ -279,6 +287,8 @@ public class TracksController : Controller
             if (vm.AudioFile != null)
             {
                 track.AudioFilePath = await SaveFileAsync(vm.AudioFile, "audio");
+                track.FileFormat = Path.GetExtension(vm.AudioFile.FileName).TrimStart('.').ToUpperInvariant();
+                track.OriginalFileName = Path.GetFileName(vm.AudioFile.FileName);
                 savedFiles.Add((track.AudioFilePath, "audio"));
             }
 

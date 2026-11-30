@@ -38,7 +38,8 @@ public class DedicationService
         take = Math.Clamp(take, 1, 60);
 
         return await _db.Dedications.AsNoTracking()
-            .Where(d => !d.IsHidden && d.TrackId != null)
+            .Where(d => !d.IsHidden && d.TrackId != null && d.Track != null
+                && d.Track.Visibility == TrackVisibility.Public)
             .OrderByDescending(d => d.CreatedAt)
             .ThenByDescending(d => d.Id)
             .Take(take)
@@ -57,7 +58,8 @@ public class DedicationService
     public async Task<DedicationDetailsViewModel?> GetDetailsAsync(int id)
     {
         return await _db.Dedications.AsNoTracking()
-            .Where(d => d.Id == id && !d.IsHidden && d.TrackId != null)
+            .Where(d => d.Id == id && !d.IsHidden && d.TrackId != null
+                && d.Track != null && d.Track.Visibility == TrackVisibility.Public)
             .Select(d => new DedicationDetailsViewModel
             {
                 Id = d.Id,
@@ -73,8 +75,7 @@ public class DedicationService
 
     public async Task<IReadOnlyList<DedicationTrackOption>> GetComposeOptionsAsync()
     {
-        // TODO(track-metadata): filter this query to public tracks when visibility is added.
-        return await _db.Tracks.AsNoTracking()
+        return await _db.Tracks.AsNoTracking().PublicTracks()
             .OrderBy(t => t.Title)
             .ThenBy(t => t.Id)
             .Take(60)
@@ -103,7 +104,7 @@ public class DedicationService
         // The serializable transaction protects the track check and hourly limit through insert.
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 
-        var trackExists = await _db.Tracks.AnyAsync(t => t.Id == trackId);
+        var trackExists = await _db.Tracks.PublicTracks().AnyAsync(t => t.Id == trackId);
         if (!trackExists)
             return DedicationOperationResult.Fail("Choose a song to dedicate.", StatusCodes.Status404NotFound);
 

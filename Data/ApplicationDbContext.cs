@@ -20,6 +20,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<UserSocialLink> UserSocialLinks => Set<UserSocialLink>();
     public DbSet<Dedication> Dedications => Set<Dedication>();
     public DbSet<DedicationReport> DedicationReports => Set<DedicationReport>();
+    public DbSet<Genre> Genres => Set<Genre>();
+    public DbSet<TrackGenre> TrackGenres => Set<TrackGenre>();
+    public DbSet<Release> Releases => Set<Release>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -28,6 +31,51 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<ApplicationUser>()
             .Property(u => u.PublicFields)
             .HasDefaultValue(ProfileField.FullName | ProfileField.College);
+
+        builder.Entity<Track>(e =>
+        {
+            e.Property(t => t.Visibility).HasDefaultValue(TrackVisibility.Public);
+            e.Property(t => t.College).HasDefaultValue(Colleges.Other);
+            e.Property(t => t.DurationSeconds).HasDefaultValue(0);
+            e.Property(t => t.IsExplicit).HasDefaultValue(false);
+            e.Property(t => t.RightsConfirmed).HasDefaultValue(false);
+
+            e.HasIndex(t => new { t.Visibility, t.UploadedAt }).IsDescending(false, true);
+            e.HasIndex(t => t.College);
+            e.HasIndex(t => t.UploaderId);
+            e.HasIndex(t => t.PlayCount).IsDescending();
+
+            e.HasOne(t => t.Release)
+                .WithMany(r => r.Tracks)
+                .HasForeignKey(t => t.ReleaseId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        builder.Entity<Genre>(e =>
+        {
+            e.HasIndex(g => g.Name).IsUnique();
+        });
+
+        builder.Entity<TrackGenre>(e =>
+        {
+            e.HasKey(tg => new { tg.TrackId, tg.GenreId });
+            e.HasOne(tg => tg.Track)
+                .WithMany(t => t.TrackGenres)
+                .HasForeignKey(tg => tg.TrackId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(tg => tg.Genre)
+                .WithMany(g => g.TrackGenres)
+                .HasForeignKey(tg => tg.GenreId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Release>(e =>
+        {
+            e.HasOne(r => r.Owner)
+                .WithMany()
+                .HasForeignKey(r => r.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         builder.Entity<UserSetting>(e =>
         {

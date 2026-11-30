@@ -15,6 +15,29 @@ public class Track
     [StringLength(500)]
     public string? Description { get; set; }
 
+    public int? ReleaseId { get; set; }
+    public Release? Release { get; set; }
+
+    [StringLength(80)]
+    public string? FeaturedArtists { get; set; }
+
+    [Required, StringLength(10)]
+    public string College { get; set; } = Colleges.Other;
+
+    public TrackVisibility Visibility { get; set; } = TrackVisibility.Public;
+    public bool IsExplicit { get; set; }
+    public int DurationSeconds { get; set; }
+
+    [Required, StringLength(20)]
+    public string FileFormat { get; set; } = string.Empty;
+
+    [StringLength(255)]
+    public string? OriginalFileName { get; set; }
+
+    public bool RightsConfirmed { get; set; }
+    public DateTime? RightsConfirmedAt { get; set; }
+    public DateTime? FirstPublishedAt { get; set; }
+
     [Required]
     public string AudioFilePath { get; set; } = string.Empty;
 
@@ -27,6 +50,7 @@ public class Track
     public ApplicationUser? Uploader { get; set; }
 
     public ICollection<PlaylistTrack> PlaylistTracks { get; set; } = new List<PlaylistTrack>();
+    public ICollection<TrackGenre> TrackGenres { get; set; } = new List<TrackGenre>();
 
     public int PlayCount { get; set; } = 0;
 

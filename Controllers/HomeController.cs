@@ -35,7 +35,7 @@ namespace IskolarTunes.Controllers
 
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var since = DateTime.UtcNow.AddDays(-7);
-            var all = _context.Tracks.AsNoTracking();
+            var all = _context.Tracks.AsNoTracking().PublicTracks();
 
             vm.Latest = await Project(all.OrderByDescending(t => t.UploadedAt).Take(10), userId, since)
                 .ToListAsync();
@@ -43,7 +43,7 @@ namespace IskolarTunes.Controllers
             if (vm.Filtered)
             {
                 var shelf = all;
-                if (college != null) shelf = shelf.Where(t => t.Uploader!.College == college);
+                if (college != null) shelf = shelf.Where(t => t.College == college);
                 if (genre != null) shelf = shelf.Where(t => t.Genre == genre);
 
                 vm.Shelf = await Project(shelf.OrderByDescending(t => t.UploadedAt).Take(10), userId, since)
@@ -73,7 +73,7 @@ namespace IskolarTunes.Controllers
                     Title = track.Title,
                     ArtistId = track.UploaderId,
                     ArtistName = track.Uploader!.FullName,
-                    College = track.Uploader!.College,
+                    College = track.College,
                     Genre = track.Genre,
                     HasCover = track.CoverImagePath != null,
                     WeeklyPlays = plays.Count,
@@ -137,7 +137,7 @@ namespace IskolarTunes.Controllers
                 Title = t.Title,
                 ArtistId = t.UploaderId,
                 ArtistName = t.Uploader!.FullName,
-                College = t.Uploader!.College,
+                College = t.College,
                 Genre = t.Genre,
                 HasCover = t.CoverImagePath != null,
                 WeeklyPlays = t.Plays.Count(p => p.PlayedAt >= since),

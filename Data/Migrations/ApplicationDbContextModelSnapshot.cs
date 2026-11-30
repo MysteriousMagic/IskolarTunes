@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130020751_ModelDriftCheck";
+    public override string LastMigrationId => "20261130071719_AddTrackMetadata";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -209,6 +209,27 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DedicationReports");
             });
 
+        modelBuilder.Entity("IskolarTunes.Models.Genre", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("Genres");
+            });
+
         modelBuilder.Entity("IskolarTunes.Models.Playlist", b =>
             {
                 var id = b.Property<int>("Id")
@@ -264,6 +285,43 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PlaylistTracks");
             });
 
+        modelBuilder.Entity("IskolarTunes.Models.Release", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("CustomTypeName")
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.Property<string>("OwnerId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<int>("ReleaseType")
+                    .HasColumnType("int");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<int>("Year")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OwnerId");
+
+                b.ToTable("Releases");
+            });
+
         modelBuilder.Entity("IskolarTunes.Models.Track", b =>
             {
                 var id = b.Property<int>("Id")
@@ -276,6 +334,13 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<string>("College")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(10)
+                    .HasColumnType("nvarchar(10)")
+                    .HasDefaultValue("Other");
+
                 b.Property<string>("CoverImagePath")
                     .HasColumnType("nvarchar(max)");
 
@@ -283,12 +348,49 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
 
+                b.Property<int>("DurationSeconds")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(0);
+
+                b.Property<string>("FeaturedArtists")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("FileFormat")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<DateTime?>("FirstPublishedAt")
+                    .HasColumnType("datetime2");
+
                 b.Property<string>("Genre")
                     .HasMaxLength(100)
                     .HasColumnType("nvarchar(100)");
 
+                b.Property<bool>("IsExplicit")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(false);
+
+                b.Property<string>("OriginalFileName")
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
                 b.Property<int>("PlayCount")
                     .HasColumnType("int");
+
+                b.Property<int?>("ReleaseId")
+                    .HasColumnType("int");
+
+                b.Property<bool>("RightsConfirmed")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(false);
+
+                b.Property<DateTime?>("RightsConfirmedAt")
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Title")
                     .IsRequired()
@@ -302,11 +404,45 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(450)");
 
+                b.Property<int>("Visibility")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(0);
+
                 b.HasKey("Id");
+
+                b.HasIndex("College");
+
+                b.HasIndex("PlayCount")
+                    .IsDescending();
+
+                b.HasIndex("ReleaseId");
 
                 b.HasIndex("UploaderId");
 
+                b.HasIndex("Visibility", "UploadedAt")
+                    .IsDescending(false, true);
+
                 b.ToTable("Tracks");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.TrackGenre", b =>
+            {
+                b.Property<int>("TrackId")
+                    .HasColumnType("int");
+
+                b.Property<int>("GenreId")
+                    .HasColumnType("int");
+
+                b.Property<string>("CustomName")
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.HasKey("TrackId", "GenreId");
+
+                b.HasIndex("GenreId");
+
+                b.ToTable("TrackGenres");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.TrackLike", b =>
@@ -632,15 +768,52 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Track");
             });
 
+        modelBuilder.Entity("IskolarTunes.Models.Release", b =>
+            {
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Owner");
+            });
+
         modelBuilder.Entity("IskolarTunes.Models.Track", b =>
             {
+                b.HasOne("IskolarTunes.Models.Release", "Release")
+                    .WithMany("Tracks")
+                    .HasForeignKey("ReleaseId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
                 b.HasOne("IskolarTunes.Models.ApplicationUser", "Uploader")
                     .WithMany()
                     .HasForeignKey("UploaderId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
+                b.Navigation("Release");
+
                 b.Navigation("Uploader");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.TrackGenre", b =>
+            {
+                b.HasOne("IskolarTunes.Models.Genre", "Genre")
+                    .WithMany("TrackGenres")
+                    .HasForeignKey("GenreId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("IskolarTunes.Models.Track", "Track")
+                    .WithMany("TrackGenres")
+                    .HasForeignKey("TrackId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Genre");
+
+                b.Navigation("Track");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.TrackLike", b =>
@@ -759,9 +932,19 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("SocialLinks");
             });
 
+        modelBuilder.Entity("IskolarTunes.Models.Genre", b =>
+            {
+                b.Navigation("TrackGenres");
+            });
+
         modelBuilder.Entity("IskolarTunes.Models.Playlist", b =>
             {
                 b.Navigation("PlaylistTracks");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.Release", b =>
+            {
+                b.Navigation("Tracks");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.Track", b =>
@@ -773,6 +956,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("PlaylistTracks");
 
                 b.Navigation("Plays");
+
+                b.Navigation("TrackGenres");
             });
 #pragma warning restore 612, 618
     }

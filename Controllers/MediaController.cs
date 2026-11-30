@@ -1,4 +1,5 @@
-﻿using IskolarTunes.Data;
+﻿using System.Security.Claims;
+using IskolarTunes.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,8 +21,9 @@ public class MediaController : Controller
     [HttpGet("media/audio/{id:int}")]
     public async Task<IActionResult> Audio(int id)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var fileName = await _context.Tracks.AsNoTracking()
-            .Where(t => t.Id == id)
+            .Where(t => t.Id == id && (t.Visibility == TrackVisibility.Public || t.UploaderId == userId))
             .Select(t => t.AudioFilePath)
             .FirstOrDefaultAsync();
 
@@ -31,8 +33,9 @@ public class MediaController : Controller
     [HttpGet("media/cover/{id:int}")]
     public async Task<IActionResult> Cover(int id)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var fileName = await _context.Tracks.AsNoTracking()
-            .Where(t => t.Id == id)
+            .Where(t => t.Id == id && (t.Visibility == TrackVisibility.Public || t.UploaderId == userId))
             .Select(t => t.CoverImagePath)
             .FirstOrDefaultAsync();
 
