@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace IskolarTunes.Data.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261201072943_AddLibraryFolders")]
-partial class _20261201072943_AddLibraryFolders
+[Migration("20261201102540_AddLibraryFolders")]
+partial class _20261201102540_AddLibraryFolders
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

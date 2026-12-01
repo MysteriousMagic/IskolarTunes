@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace IskolarTunes.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261201072943_AddLibraryFolders : Migration
+public partial class _20261201102540_AddLibraryFolders : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -53,8 +53,7 @@ public partial class _20261201072943_AddLibraryFolders : Migration
             table: "Playlists",
             column: "FolderId",
             principalTable: "Folders",
-            principalColumn: "Id",
-            onDelete: ReferentialAction.SetNull);
+            principalColumn: "Id");
     }
 
     /// <inheritdoc />
