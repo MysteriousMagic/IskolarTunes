@@ -226,19 +226,40 @@
 }
 
 .it-library-actions {
-    display: flex;
-    gap: 12px;
+    display: grid;
+    justify-items: end;
+    align-content: center;
+    gap: 6px;
     margin-left: auto;
 }
 
 .it-library-actions a,
 .it-library-actions button {
-    padding: 0;
-    border: 0;
-    background: transparent;
+    display: inline-flex;
+    min-height: 30px;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 10px;
+    border: 1px solid var(--it-ln);
+    border-radius: 9px;
+    background: var(--it-hl);
     color: var(--it-tx);
     font: inherit;
-    text-decoration: underline;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.it-library-actions a:hover,
+.it-library-actions button:hover {
+    border-color: var(--it-ac);
+    color: var(--it-ac);
+}
+
+.it-library-actions .it-library-action-danger {
+    color: var(--it-mu);
 }
 
 .it-library-actions form {
@@ -458,8 +479,8 @@
     }
 
     .it-library-actions {
-        width: 100%;
-        margin-left: 76px;
+        width: auto;
+        margin: 0 0 0 auto;
     }
 
     .it-library-folder-add form {

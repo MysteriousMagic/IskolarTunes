@@ -61,8 +61,6 @@ public class SettingsController : Controller
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return NotFound();
-        if (await _userManager.IsInRoleAsync(user, RoleNames.Artist))
-            return LocalRedirect("/studio/settings");
 
         var logins = await _userManager.GetLoginsAsync(user);
         var vm = new SettingsViewModel

@@ -40,6 +40,7 @@
     var upcoming;
     var crossing = false, fadeTimer = null, fadeGuard = null;
     var userVolume = 1, muted = false;
+    var seeking = false, seekPreviewTime = null;
     var listenedSeconds = 0, lastCurrentTime = null;
 
     // ===== Settings =====
@@ -559,11 +560,35 @@
 
     // ===== Display =====
     function updateProgress() {
-        var pct = hasDuration() ? (audio.currentTime / audio.duration) * 100 : 0;
+        var duration = hasDuration() ? audio.duration : 0;
+        var currentTime = seeking && seekPreviewTime !== null
+            ? seekPreviewTime
+            : duration > 0 ? Math.max(0, Math.min(duration, audio.currentTime || 0)) : 0;
+        var percentage = duration > 0 ? (currentTime / duration) * 100 : 0;
         var seek = document.getElementById('itSeek');
-        if (seek) { seek.value = pct; seek.style.setProperty('--p', pct + '%'); }
-        setText('itTime', fmt(audio.currentTime || 0));
-        setText('itDur', hasDuration() ? fmt(audio.duration) : '0:00');
+        if (seek) {
+            if (!seeking) seek.value = String(percentage);
+            seek.style.setProperty('--p', percentage + '%');
+            seek.setAttribute('aria-valuetext', fmt(currentTime) + ' of ' + fmt(duration));
+        }
+        setText('itTime', fmt(currentTime));
+        setText('itDur', fmt(duration));
+    }
+
+    function seekToValue(value) {
+        if (!hasDuration()) return;
+        var percentage = Number(value);
+        if (!Number.isFinite(percentage)) return;
+        seekPreviewTime = audio.duration * Math.max(0, Math.min(100, percentage)) / 100;
+        seeking = true;
+        try { audio.currentTime = seekPreviewTime; } catch (error) { seeking = false; seekPreviewTime = null; return; }
+        updateProgress();
+    }
+
+    function finishSeeking() {
+        seeking = false;
+        seekPreviewTime = null;
+        updateProgress();
     }
 
     function render() {
@@ -601,13 +626,16 @@
         renderStops();
         renderQueue();
         updateNowPlaying();
-        updateSeek();
+        updateProgress();
         Array.prototype.forEach.call(document.querySelectorAll('[data-action="repeat"]'), function (button) {
             var mode = state.repeat === '1' ? 'all' : state.repeat === '2' ? 'one' : 'off';
+            var active = state.repeat !== '0';
+            button.classList.toggle('on', active);
+            button.setAttribute('data-repeat-mode', mode);
             button.setAttribute('aria-label', 'Repeat ' + mode);
-            button.setAttribute('aria-pressed', state.repeat === '0' ? 'false' : 'true');
+            button.setAttribute('aria-pressed', String(active));
             button.title = 'Repeat ' + mode;
-            button.textContent = state.repeat === '2' ? '↻1' : '↻';
+            button.textContent = state.repeat === '2' ? '↻¹' : '↻';
         });
         var volumeControl = document.getElementById('itVolume');
         if (volumeControl) volumeControl.value = String(userVolume);
@@ -621,19 +649,12 @@
         window.dispatchEvent(new CustomEvent('player:changed', { detail: { track: t || null, index: state.index, playing: playing } }));
     }
 
-    function updateSeek() {
-        var seek = document.getElementById('itSeek');
-        if (seek && hasDuration()) {
-            seek.value = (audio.currentTime / audio.duration) * 100;
-            seek.style.setProperty('--p', seek.value + '%');
-        }
-    }
-
     function renderStops() {
         var host = document.getElementById('itStops');
         if (!host) return;
         var n = Math.min(5, state.queue.length);
-        var w0 = Math.max(0, Math.min(state.index - 2, state.queue.length - n));
+        var firstQueueIndex = Math.max(0, Math.min(state.index - 2, state.queue.length - n));
+        if (n === 0) { host.textContent = ''; return; }
 
         host.textContent = '';
         var inner = make('div', 'it-stops-inner');
@@ -641,20 +662,23 @@
 
         var line = make('div', 'it-stops-line');
         var fill = make('div', 'it-stops-fill');
-        fill.style.width = (n > 1 ? ((state.index - w0) / (n - 1)) * 100 : 0) + '%';
+        fill.style.width = (n > 1 ? ((state.index - firstQueueIndex) / (n - 1)) * 100 : 0) + '%';
         line.appendChild(fill);
         inner.appendChild(line);
 
         var row = make('div', 'it-stops-row' + (n === 1 ? ' single' : ''));
-        for (var j = 0; j < n; j++) {
-            (function (i) {
-                var t = state.queue[i];
-                var b = make('button', 'it-stop' + (i === state.index ? ' here' : '') + (i <= state.index ? ' done' : ''));
+        for (var offset = 0; offset < n; offset++) {
+            (function (queueIndex) {
+                var track = state.queue[queueIndex];
+                var isCurrent = queueIndex === state.index;
+                var b = make('button', 'it-stop' + (isCurrent ? ' here' : '') + (queueIndex <= state.index ? ' done' : ''));
                 b.type = 'button';
-                b.setAttribute('aria-label', 'Play ' + t.title);
+                b.setAttribute('data-queue-index', String(queueIndex));
+                b.setAttribute('aria-current', isCurrent ? 'true' : 'false');
+                b.setAttribute('aria-label', 'Play ' + track.title);
 
                 var top = make('span', 'it-stop-top');
-                if (i === state.index) {
+                if (isCurrent) {
                     var jeep = make('span', 'it-jeep');
                     jeep.innerHTML = '<svg width="44" height="30" viewBox="0 0 40 26" aria-hidden="true">' +
                         '<rect x="1" y="3" width="38" height="16" rx="5" class="it-jeep-body"></rect>' +
@@ -669,67 +693,130 @@
                 b.appendChild(make('span', 'it-stop-dot'));
 
                 var name = make('span', 'it-stop-name');
-                name.textContent = t.title;
+                name.textContent = track.title;
                 b.appendChild(name);
 
                 var k = make('span', 'it-stop-k');
-                k.textContent = 'Stop ' + (i + 1);
+                k.textContent = 'Stop ' + (queueIndex + 1);
                 b.appendChild(k);
 
-                b.addEventListener('click', function () { goTo(i, true); });
+                b.addEventListener('click', function () {
+                    var selectedIndex = Number(b.getAttribute('data-queue-index'));
+                    if (Number.isInteger(selectedIndex) && state.queue[selectedIndex]) goTo(selectedIndex, true);
+                });
                 row.appendChild(b);
-            })(w0 + j);
+            })(firstQueueIndex + offset);
         }
         inner.appendChild(row);
         host.appendChild(inner);
+    }
+
+    function addToQueue(track) {
+        if (!track || !Number.isInteger(track.id) || track.id <= 0) return;
+        if (state.queue.some(function (item) { return item.id === track.id; })) {
+            window.itAnnounceStatus(track.title + ' is already in the queue.');
+            return;
+        }
+
+        state.queue.push({
+            id: track.id,
+            title: track.title || '',
+            artist: track.artist || '',
+            genre: track.genre || '',
+            hasCover: track.hasCover === true,
+            liked: track.liked === true,
+            likes: Number.isInteger(track.likes) ? track.likes : 0
+        });
+        if (state.queue.length === 1) state.index = 0;
+        upcoming = undefined;
+        render();
+        saveState();
+        window.itAnnounceStatus('Added ' + (track.title || 'track') + ' to the queue.');
+    }
+
+    function renderAvailableTracks(host) {
+        var candidates = document.querySelectorAll('[data-play]');
+        var seen = new Set(state.queue.map(function (track) { return track.id; }));
+        var available = [];
+        for (var i = 0; i < candidates.length && available.length < 60; i++) {
+            var id = parseInt(candidates[i].getAttribute('data-play'), 10);
+            if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue;
+            var track = trackForContext(id);
+            if (!track) continue;
+            seen.add(id);
+            available.push(track);
+        }
+        if (!available.length) return;
+
+        var section = make('section', 'it-queue-add');
+        var heading = make('h3');
+        heading.textContent = 'Add tracks from this page';
+        section.appendChild(heading);
+        var list = make('ul', 'it-queue-add-list');
+        available.forEach(function (track) {
+            var item = make('li', 'it-queue-add-item');
+            var info = make('span', 'it-queue-add-info');
+            var title = make('span', 'it-queue-title');
+            title.textContent = track.title;
+            var artist = make('span', 'it-queue-artist');
+            artist.textContent = track.artist;
+            info.appendChild(title);
+            info.appendChild(artist);
+            var button = make('button', 'it-queue-add-button');
+            button.type = 'button';
+            button.textContent = 'Add';
+            button.setAttribute('aria-label', 'Add ' + track.title + ' to queue');
+            button.addEventListener('click', function () { addToQueue(track); });
+            item.appendChild(info);
+            item.appendChild(button);
+            list.appendChild(item);
+        });
+        section.appendChild(list);
+        host.appendChild(section);
     }
 
     function renderQueue() {
         var host = document.getElementById('itQueue');
         if (!host) return;
 
-        // Skip if no queue
-        if (!state.queue.length) {
-            host.textContent = '';
-            return;
-        }
-
-        var list = make('ol');
-        list.className = 'it-queue-list';
-        state.queue.forEach(function (track, i) {
-            var li = make('li', 'it-queue-item');
-            if (i === state.index) li.classList.add('is-current');
-            if (i < state.index) li.classList.add('is-played');
-            var button = make('button', 'it-queue-button');
-            button.type = 'button';
-            button.setAttribute('aria-label', 'Play ' + track.title + ' by ' + track.artist);
-
-            var art = make('div', 'it-queue-art it-art it-art-sm');
-            if (track.hasCover) {
-                var img = make('img');
-                img.src = coverUrl + track.id;
-                img.alt = '';
-                img.loading = 'lazy';
-                art.appendChild(img);
-            }
-
-            var info = make('div', 'it-queue-info');
-            var title = make('div', 'it-queue-title');
-            title.textContent = track.title;
-            info.appendChild(title);
-            var artist = make('div', 'it-queue-artist');
-            artist.textContent = track.artist;
-            info.appendChild(artist);
-
-            button.appendChild(art);
-            button.appendChild(info);
-            button.addEventListener('click', function () { goTo(i, true); });
-            li.appendChild(button);
-
-            list.appendChild(li);
-        });
         host.textContent = '';
-        host.appendChild(list);
+        if (state.queue.length) {
+            var list = make('ol');
+            list.className = 'it-queue-list';
+            state.queue.forEach(function (track, i) {
+                var li = make('li', 'it-queue-item');
+                if (i === state.index) li.classList.add('is-current');
+                if (i < state.index) li.classList.add('is-played');
+                var button = make('button', 'it-queue-button');
+                button.type = 'button';
+                button.setAttribute('aria-label', 'Play ' + track.title + ' by ' + track.artist);
+
+                var art = make('div', 'it-queue-art it-art it-art-sm');
+                if (track.hasCover) {
+                    var img = make('img');
+                    img.src = coverUrl + track.id;
+                    img.alt = '';
+                    img.loading = 'lazy';
+                    art.appendChild(img);
+                }
+
+                var info = make('div', 'it-queue-info');
+                var title = make('div', 'it-queue-title');
+                title.textContent = track.title;
+                info.appendChild(title);
+                var artist = make('div', 'it-queue-artist');
+                artist.textContent = track.artist;
+                info.appendChild(artist);
+
+                button.appendChild(art);
+                button.appendChild(info);
+                button.addEventListener('click', function () { goTo(i, true); });
+                li.appendChild(button);
+                list.appendChild(li);
+            });
+            host.appendChild(list);
+        }
+        renderAvailableTracks(host);
     }
 
     function updateNowPlaying() {
@@ -776,6 +863,7 @@
         a.addEventListener('pause', function () { if (a !== audio) return; playing = false; lastCurrentTime = null; render(); });
         a.addEventListener('ended', function () { if (a !== audio) return; advance(); });
         a.addEventListener('timeupdate', function () { if (a !== audio) return; trackPlaybackTime(); });
+        a.addEventListener('durationchange', function () { if (a !== audio) return; updateProgress(); });
         a.addEventListener('loadedmetadata', function () { if (a !== audio) return; updateProgress(); render(); });
         a.addEventListener('error', function () { if (a !== audio) return; playing = false; failed = true; render(); });
     });
@@ -893,9 +981,11 @@
 
     var seek = document.getElementById('itSeek');
     if (seek) {
-        seek.addEventListener('input', function () {
-            if (hasDuration()) audio.currentTime = (seek.value / 100) * audio.duration;
-        });
+        seek.addEventListener('input', function () { seekToValue(seek.value); });
+        seek.addEventListener('change', finishSeeking);
+        seek.addEventListener('blur', finishSeeking);
+        seek.addEventListener('pointerup', finishSeeking);
+        seek.addEventListener('pointercancel', finishSeeking);
     }
 
     var volume = document.getElementById('itVolume');

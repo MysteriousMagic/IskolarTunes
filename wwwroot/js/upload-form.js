@@ -9,6 +9,10 @@
     const progress = form.querySelector('[data-upload-progress]');
     const releaseType = form.querySelector('[data-release-type]');
     const customRelease = form.querySelector('[data-custom-release]');
+    const useExistingRelease = form.querySelector('[data-use-existing-release]');
+    const existingRelease = form.querySelector('[data-existing-release]');
+    const releaseTitle = form.querySelector('[data-release-title]');
+    const audioPreview = form.querySelector('[data-audio-preview]');
     const customGenre = form.querySelector('[data-custom-genre]');
     const genreCount = form.querySelector('[data-genre-count]');
     const genreLimit = form.querySelector('[data-genre-limit]');
@@ -24,8 +28,33 @@
             : selected.value === 'Unlisted' ? 'Save as unlisted' : 'Save draft';
     };
 
+    const updateExistingReleases = () => {
+        if (!existingRelease) return;
+        const options = [...existingRelease.options].filter(option => option.value);
+        options.forEach(option => {
+            option.hidden = option.dataset.releaseType !== releaseType?.value;
+        });
+        const selected = existingRelease.selectedOptions[0];
+        if (selected?.hidden) existingRelease.value = '';
+        if (useExistingRelease?.checked && releaseTitle) {
+            const current = existingRelease.selectedOptions[0];
+            releaseTitle.value = current?.dataset.releaseTitle || current?.textContent.trim() || '';
+        }
+    };
+
     const updateReleaseType = () => {
         if (customRelease) customRelease.hidden = releaseType?.value !== 'Others';
+        updateExistingReleases();
+    };
+
+    const updateExistingReleaseState = () => {
+        const enabled = useExistingRelease?.checked === true;
+        if (existingRelease) {
+            existingRelease.hidden = !enabled;
+            existingRelease.disabled = !enabled;
+        }
+        if (releaseTitle) releaseTitle.readOnly = enabled;
+        updateExistingReleases();
     };
 
     const updateGenreState = () => {
@@ -34,28 +63,26 @@
         if (customGenre) customGenre.hidden = !selected.some(choice => choice.dataset.otherGenre === 'true');
     };
 
-    const updateAudioMeta = async file => {
-        if (!audioMeta || !file) return;
+    const updateAudioMeta = file => {
+        if (!audioMeta || !file || !audioPreview) return;
         const extension = file.name.includes('.') ? file.name.split('.').pop().toUpperCase() : 'Unknown';
-        audioMeta.textContent = `Format: ${extension} · Length: Reading...`;
+        const currentUrl = URL.createObjectURL(file);
         if (objectUrl) URL.revokeObjectURL(objectUrl);
-        objectUrl = URL.createObjectURL(file);
-        const audio = new Audio();
-        audio.preload = 'metadata';
-        audio.src = objectUrl;
-        audio.addEventListener('loadedmetadata', () => {
-            const duration = Number.isFinite(audio.duration) ? Math.floor(audio.duration) : 0;
+        objectUrl = currentUrl;
+        audioMeta.textContent = `${file.name} | Format: ${extension} | Length: Reading...`;
+        audioPreview.hidden = false;
+        audioPreview.src = currentUrl;
+        audioPreview.addEventListener('loadedmetadata', () => {
+            if (objectUrl !== currentUrl) return;
+            const duration = Number.isFinite(audioPreview.duration) ? Math.ceil(audioPreview.duration) : 0;
             const minutes = Math.floor(duration / 60);
             const seconds = String(duration % 60).padStart(2, '0');
-            audioMeta.textContent = `Format: ${extension} · Length: ${duration > 0 ? `${minutes}:${seconds}` : 'Unknown'}`;
-            URL.revokeObjectURL(objectUrl);
-            objectUrl = undefined;
+            audioMeta.textContent = `${file.name} | Format: ${extension} | Length: ${duration > 0 ? `${minutes}:${seconds}` : 'Unknown'}`;
         }, { once: true });
-        audio.addEventListener('error', () => {
-            audioMeta.textContent = `Format: ${extension} · Length: Unknown`;
-            URL.revokeObjectURL(objectUrl);
-            objectUrl = undefined;
+        audioPreview.addEventListener('error', () => {
+            if (objectUrl === currentUrl) audioMeta.textContent = `${file.name} | Format: ${extension} | Length: Unknown`;
         }, { once: true });
+        audioPreview.load();
     };
 
     audioInput?.addEventListener('change', () => {
@@ -65,6 +92,9 @@
             titleInput.value = file.name.replace(/\.[^.]+$/, '');
         }
         updateAudioMeta(file);
+    });
+    window.addEventListener('beforeunload', () => {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
     });
 
     const dropzone = form.querySelector('[data-dropzone]');
@@ -103,6 +133,8 @@
     }));
 
     releaseType?.addEventListener('change', updateReleaseType);
+    useExistingRelease?.addEventListener('change', updateExistingReleaseState);
+    existingRelease?.addEventListener('change', updateExistingReleases);
     visibilityChoices.forEach(choice => choice.addEventListener('change', updateSubmitLabel));
     form.addEventListener('submit', () => {
         if (submitButton) submitButton.disabled = true;
@@ -110,6 +142,7 @@
     });
 
     updateReleaseType();
+    updateExistingReleaseState();
     updateGenreState();
     updateSubmitLabel();
 })();

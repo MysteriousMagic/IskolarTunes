@@ -58,7 +58,7 @@ class FakeAudio extends FakeElement {
     load() { }
 }
 
-function createPlayer({ queue = [], prefs = {}, saved = null } = {}) {
+function createPlayer({ queue = [], pageTracks = [], prefs = {}, saved = null } = {}) {
     const storage = new Map();
     if (saved) storage.set('it-player', JSON.stringify(saved));
     const localStorage = {
@@ -82,10 +82,18 @@ function createPlayer({ queue = [], prefs = {}, saved = null } = {}) {
         'data-liked': track.liked ? '1' : '0',
         'data-likes': String(track.likes || 0)
     }));
+    const pagePlayElements = pageTracks.map(track => new FakeElement({
+        'data-play': String(track.id),
+        'data-title': track.title || '',
+        'data-artist': track.artist || '',
+        'data-genre': track.genre || '',
+        'data-has-cover': String(track.hasCover === true)
+    }));
     const ids = new Map([
         ['itPersistentPlayer', root], ['audio', audio], ['itPlayer', home],
-        ['itSeek', new FakeElement()], ['itVolume', new FakeElement()],
-        ['itQueue', new FakeElement()], ['itNowPlaying', new FakeElement()]
+        ['itSeek', new FakeElement()], ['itTime', new FakeElement()], ['itDur', new FakeElement()],
+        ['itVolume', new FakeElement()], ['itRepeat', new FakeElement({ 'data-action': 'repeat' })],
+        ['itQueue', new FakeElement()], ['itStops', new FakeElement()], ['itNowPlaying', new FakeElement()]
     ]);
     const documentListeners = {};
     const windowListeners = {};
@@ -99,6 +107,8 @@ function createPlayer({ queue = [], prefs = {}, saved = null } = {}) {
         querySelector() { return null; },
         querySelectorAll(selector) {
             if (selector === '#itInitialQueue li') return initialQueue;
+            if (selector === '[data-play]') return pagePlayElements;
+            if (selector === '[data-action="repeat"]') return [ids.get('itRepeat')];
             return [];
         },
         createElement() { return new FakeElement(); },
@@ -131,6 +141,7 @@ function createPlayer({ queue = [], prefs = {}, saved = null } = {}) {
         player: sandbox.itPlayer,
         playTrack: sandbox.itPlayTrack,
         audio,
+        elements: ids,
         localStorage,
         playRequests: () => playRequests,
         click(target) {
@@ -205,4 +216,71 @@ test('a favorite click never reaches the player playback handler', () => {
     player.click(likeButton);
 
     assert.equal(player.audio.playCalls, 0);
+});
+
+test('scrubbing updates playback position and elapsed time, then follows playback time', () => {
+    const player = createPlayer({ queue: [{ id: 4, title: 'Track', artist: 'Artist' }] });
+    const seek = player.elements.get('itSeek');
+
+    seek.value = '50';
+    seek.dispatch('input');
+
+    assert.equal(player.audio.currentTime, 90);
+    assert.equal(player.elements.get('itTime').textContent, '1:30');
+    assert.equal(player.elements.get('itDur').textContent, '3:00');
+    assert.equal(seek.getAttribute('aria-valuetext'), '1:30 of 3:00');
+
+    seek.dispatch('change');
+    player.audio.currentTime = 100;
+    player.audio.dispatch('timeupdate');
+
+    assert.equal(seek.value, String(100 / 180 * 100));
+    assert.equal(player.elements.get('itTime').textContent, '1:40');
+});
+
+test('repeat all and one are active and visually distinct from repeat off', () => {
+    const player = createPlayer({ queue: [{ id: 4, title: 'Track', artist: 'Artist' }] });
+    const repeat = player.elements.get('itRepeat');
+    repeat.closest = selector => selector === '[data-action]' ? repeat : null;
+
+    player.click(repeat);
+    assert.equal(repeat.getAttribute('data-repeat-mode'), 'all');
+    assert.equal(repeat.getAttribute('aria-pressed'), 'true');
+    assert.equal(repeat.classList.values.has('on'), true);
+
+    player.click(repeat);
+    assert.equal(repeat.getAttribute('data-repeat-mode'), 'one');
+    assert.equal(repeat.textContent, '↻¹');
+    assert.equal(repeat.classList.values.has('on'), true);
+
+    player.click(repeat);
+    assert.equal(repeat.getAttribute('data-repeat-mode'), 'off');
+    assert.equal(repeat.getAttribute('aria-pressed'), 'false');
+    assert.equal(repeat.classList.values.has('on'), false);
+});
+
+test('clicking the fifth journey stop plays the fifth queue track', () => {
+    const player = createPlayer({ queue: [1, 2, 3, 4, 5].map(id => ({ id, title: 'Track ' + id, artist: 'Artist' })) });
+    const stops = player.elements.get('itStops').children[0].children[1].children;
+
+    stops[4].dispatch('click');
+
+    assert.equal(player.player.getState().index, 4);
+    assert.equal(player.player.getCurrentTrack().id, 5);
+});
+
+test('tracks available on the current page can be added to the queue', () => {
+    const player = createPlayer({
+        queue: [{ id: 4, title: 'Current', artist: 'Artist' }],
+        pageTracks: [{ id: 9, title: 'New track', artist: 'Other artist', genre: 'OPM', hasCover: true }]
+    });
+    const addButton = player.elements.get('itQueue').children[1].children[1].children[0].children[1];
+
+    addButton.dispatch('click');
+
+    assert.deepEqual(JSON.parse(JSON.stringify(player.player.getState().queue.map(track => track.id))), [4, 9]);
+    assert.equal(player.localStorage.getItem('it-player') !== null, true);
+
+    player.elements.get('itStops').children[0].children[1].children[1].dispatch('click');
+    assert.equal(player.player.getCurrentTrack().id, 9);
 });

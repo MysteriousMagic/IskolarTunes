@@ -149,39 +149,39 @@
                     </div>
                     @if (item.Kind == LibraryItemKind.Playlist)
                     {
-                        <div class="it-library-actions">
-                            <a data-nav="true" asp-controller="Playlists" asp-action="Edit" asp-route-id="@item.Id">Edit</a>
-                            <a data-nav="true" asp-controller="Playlists" asp-action="Delete" asp-route-id="@item.Id">Delete</a>
+                        <div class="it-library-actions" aria-label="Actions for @item.Name">
+                            <a class="it-library-action" data-nav="true" asp-controller="Playlists" asp-action="Edit" asp-route-id="@item.Id">Edit</a>
+                            <a class="it-library-action it-library-action-danger" data-nav="true" asp-controller="Playlists" asp-action="Delete" asp-route-id="@item.Id">Delete</a>
                         </div>
                     }
                     else if (item.Kind == LibraryItemKind.Folder)
                     {
-                        <div class="it-library-actions">
-                            <a data-nav="true" href="@Url.Action("Folder", "Library", new { id = item.Id })">Edit</a>
+                        <div class="it-library-actions" aria-label="Actions for @item.Name">
+                            <a class="it-library-action" data-nav="true" href="@Url.Action("Folder", "Library", new { id = item.Id })">Edit</a>
                             <form asp-controller="Library" asp-action="DeleteFolder" asp-route-id="@item.Id" method="post" data-library-delete-folder>
                                 @Html.AntiForgeryToken()
-                                <button type="submit">Delete</button>
+                                <button class="it-library-action it-library-action-danger" type="submit">Delete</button>
                             </form>
                         </div>
                     }
                     else if (item.Kind == LibraryItemKind.Album || item.Kind == LibraryItemKind.Single
                         || item.Kind == LibraryItemKind.ExtendedPlay || item.Kind == LibraryItemKind.Mixtape)
                     {
-                        <div class="it-library-actions">
+                        <div class="it-library-actions" aria-label="Actions for @item.Name">
                             <form asp-controller="Library" asp-action="SaveRelease" asp-route-id="@item.Id" method="post">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="save" value="false" />
-                                <button type="submit">Remove</button>
+                                <button class="it-library-action it-library-action-danger" type="submit">Remove</button>
                             </form>
                         </div>
                     }
                     else if (item.Kind == LibraryItemKind.Artist)
                     {
-                        <div class="it-library-actions">
+                        <div class="it-library-actions" aria-label="Actions for @item.Name">
                             <form asp-controller="Library" asp-action="SaveArtist" asp-route-id="@item.Id" method="post">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="save" value="false" />
-                                <button type="submit">Remove</button>
+                                <button class="it-library-action it-library-action-danger" type="submit">Remove</button>
                             </form>
                         </div>
                     }

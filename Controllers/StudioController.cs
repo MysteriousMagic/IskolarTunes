@@ -184,11 +184,9 @@ public class StudioController : Controller
     [HttpGet("/studio/upload")]
     public async Task<IActionResult> Create()
     {
-        var user = await _userManager.GetUserAsync(User);
         var status = CurrentArtistStatus;
         var model = new TrackFormViewModel
         {
-            College = Colleges.ForTrackMetadata(user?.College),
             Visibility = status == ArtistStatus.Pending ? TrackVisibility.Draft : TrackVisibility.Public
         };
         await PrepareUploadFormAsync(model);
@@ -206,8 +204,10 @@ public class StudioController : Controller
     [HttpPost("/studio/upload"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(TrackFormViewModel model)
     {
+        var ownerId = _userManager.GetUserId(User)!;
         NormalizeUploadInput(model);
         await PrepareUploadFormAsync(model);
+        var selectedRelease = await ValidateReleaseSelectionAsync(model, ownerId);
         var validation = _trackUploads.Validate(model, model.AvailableGenres, _maxAudioBytes, audioRequired: true);
         model.UploadErrors.AddRange(validation.Errors);
         if (model.CoverImage != null)
@@ -215,7 +215,7 @@ public class StudioController : Controller
         AddModelStateErrors(model);
         if (model.UploadErrors.Count > 0) return View(model);
 
-        var ownerId = _userManager.GetUserId(User)!;
+        var user = await _userManager.GetUserAsync(User);
         var visibility = CurrentArtistStatus == ArtistStatus.Pending ? TrackVisibility.Draft : model.Visibility;
         var now = DateTime.UtcNow;
         var track = new Track
@@ -223,7 +223,7 @@ public class StudioController : Controller
             Title = model.Title,
             Description = model.Description,
             FeaturedArtists = model.FeaturedArtists,
-            College = model.College,
+            College = Colleges.ForTrackMetadata(user?.College),
             Visibility = visibility,
             IsExplicit = model.IsExplicit,
             RightsConfirmed = true,
@@ -255,7 +255,7 @@ public class StudioController : Controller
                 savedFiles.Add((track.CoverImagePath, "covers"));
             }
 
-            await SetReleaseAsync(track, model, ownerId);
+            SetRelease(track, model, selectedRelease);
             _context.Tracks.Add(track);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -290,9 +290,12 @@ public class StudioController : Controller
         NormalizeUploadInput(model);
         model.ExistingAudioPath = track.AudioFilePath;
         model.ExistingCoverPath = track.CoverImagePath;
+        model.ExistingOriginalFileName = track.OriginalFileName;
         model.ExistingDurationSeconds = track.DurationSeconds;
         model.ExistingFileFormat = track.FileFormat;
+        var ownerId = _userManager.GetUserId(User)!;
         await PrepareUploadFormAsync(model);
+        var selectedRelease = await ValidateReleaseSelectionAsync(model, ownerId);
         var validation = _trackUploads.Validate(model, model.AvailableGenres, _maxAudioBytes, audioRequired: false);
         model.UploadErrors.AddRange(validation.Errors);
         if (model.CoverImage != null)
@@ -310,7 +313,7 @@ public class StudioController : Controller
         var oldAudioFilePath = track.AudioFilePath;
         var oldCoverImagePath = track.CoverImagePath;
         var savedFiles = new List<(string FileName, string Folder)>();
-        var ownerId = _userManager.GetUserId(User)!;
+        var user = await _userManager.GetUserAsync(User);
         var visibility = CurrentArtistStatus == ArtistStatus.Pending ? TrackVisibility.Draft : model.Visibility;
         var now = DateTime.UtcNow;
         await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -319,7 +322,7 @@ public class StudioController : Controller
             track.Title = model.Title;
             track.Description = model.Description;
             track.FeaturedArtists = model.FeaturedArtists;
-            track.College = model.College;
+            track.College = Colleges.ForTrackMetadata(user?.College);
             track.Visibility = visibility;
             track.IsExplicit = model.IsExplicit;
             track.RightsConfirmed = true;
@@ -343,7 +346,7 @@ public class StudioController : Controller
                 savedFiles.Add((track.CoverImagePath, "covers"));
             }
 
-            await SetReleaseAsync(track, model, ownerId);
+            SetRelease(track, model, selectedRelease);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
         }
@@ -373,7 +376,17 @@ public class StudioController : Controller
             .OrderBy(genre => genre.Id)
             .Select(genre => new TrackGenreOptionViewModel { Id = genre.Id, Name = genre.Name })
             .ToListAsync();
-        ViewData["CollegeChoices"] = Colleges.Choices;
+        var ownerId = _userManager.GetUserId(User)!;
+        model.AvailableReleases = await _context.Releases.AsNoTracking()
+            .Where(release => release.OwnerId == ownerId)
+            .OrderBy(release => release.Title)
+            .Select(release => new TrackReleaseOptionViewModel
+            {
+                Id = release.Id,
+                Title = release.Title,
+                ReleaseType = release.ReleaseType
+            })
+            .ToListAsync();
         ViewData["ReleaseTypes"] = Enum.GetValues<ReleaseType>();
         if (CurrentArtistStatus == ArtistStatus.Pending)
         {
@@ -423,25 +436,58 @@ public class StudioController : Controller
                 : firstGenre.Name;
     }
 
-    private async Task SetReleaseAsync(Track track, TrackFormViewModel model, string ownerId)
+    private async Task<Release?> ValidateReleaseSelectionAsync(TrackFormViewModel model, string ownerId)
     {
-        if (string.IsNullOrWhiteSpace(model.ReleaseTitle))
+        if (model.UseExistingRelease)
         {
-            track.Release = null;
-            track.ReleaseId = null;
+            var release = model.ExistingReleaseId is int releaseId
+                ? await _context.Releases.FirstOrDefaultAsync(item => item.Id == releaseId && item.OwnerId == ownerId)
+                : null;
+            if (release == null)
+            {
+                model.UploadErrors.Add("Choose an existing release from your artist account.");
+                return null;
+            }
+
+            if (release.ReleaseType != model.ReleaseType)
+            {
+                model.UploadErrors.Add("Choose an existing release that matches the selected release type.");
+                return null;
+            }
+
+            model.ReleaseTitle = release.Title;
+            return release;
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.ReleaseTitle))
+        {
+            var duplicate = await _context.Releases.AsNoTracking()
+                .AnyAsync(item => item.OwnerId == ownerId
+                    && item.Title == model.ReleaseTitle
+                    && item.ReleaseType == model.ReleaseType);
+            if (duplicate)
+                model.UploadErrors.Add("This release already exists. Choose it from the existing releases list.");
+        }
+
+        return null;
+    }
+
+    private void SetRelease(Track track, TrackFormViewModel model, Release? selectedRelease)
+    {
+        if (model.UseExistingRelease)
+        {
+            track.Release = selectedRelease ?? throw new InvalidOperationException("The selected release was not validated.");
             return;
         }
 
-        var release = await _context.Releases
-            .FirstOrDefaultAsync(item => item.OwnerId == ownerId && item.Title == model.ReleaseTitle);
-        if (release == null)
+        var release = new Release
         {
-            release = new Release { OwnerId = ownerId, Title = model.ReleaseTitle };
-            _context.Releases.Add(release);
-        }
-
-        release.ReleaseType = model.ReleaseType;
-        release.CustomTypeName = model.ReleaseType == ReleaseType.Others ? model.CustomReleaseType : null;
+            OwnerId = track.UploaderId,
+            Title = model.ReleaseTitle!,
+            ReleaseType = model.ReleaseType,
+            CustomTypeName = model.ReleaseType == ReleaseType.Others ? model.CustomReleaseType : null
+        };
+        _context.Releases.Add(release);
         track.Release = release;
     }
 
@@ -461,7 +507,8 @@ public class StudioController : Controller
         ReleaseTitle = track.Release?.Title,
         ReleaseType = track.Release?.ReleaseType ?? ReleaseType.Single,
         CustomReleaseType = track.Release?.CustomTypeName,
-        College = track.College,
+        UseExistingRelease = track.ReleaseId.HasValue,
+        ExistingReleaseId = track.ReleaseId,
         Visibility = track.Visibility,
         IsExplicit = track.IsExplicit,
         RightsConfirmed = track.RightsConfirmed,
@@ -470,6 +517,7 @@ public class StudioController : Controller
             .FirstOrDefault(link => link.Genre.Name.Equals("Other", StringComparison.OrdinalIgnoreCase))?.CustomName,
         ExistingAudioPath = track.AudioFilePath,
         ExistingCoverPath = track.CoverImagePath,
+        ExistingOriginalFileName = track.OriginalFileName,
         ExistingDurationSeconds = track.DurationSeconds,
         ExistingFileFormat = track.FileFormat
     };

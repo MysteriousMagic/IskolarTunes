@@ -5,7 +5,8 @@
     var pending = ViewData["DraftOnly"] is true;
     var formAction = isEdit ? "Edit" : "Create";
     var releaseTypes = (ReleaseType[])ViewData["ReleaseTypes"]!;
-    var colleges = (string[])ViewData["CollegeChoices"]!;
+    var existingDuration = TimeSpan.FromSeconds(Model.ExistingDurationSeconds);
+    var existingDurationText = $"{(int)existingDuration.TotalMinutes}:{existingDuration.Seconds:00}";
     var otherGenreId = Model.AvailableGenres.FirstOrDefault(genre => genre.Name.Equals("Other", StringComparison.OrdinalIgnoreCase))?.Id;
     string ReleaseTypeLabel(ReleaseType type) => type switch
     {
@@ -45,16 +46,17 @@
         <p class="it-upload-file-meta" role="status" data-audio-meta>
             @if (isEdit)
             {
-                <span>Format: @Model.ExistingFileFormat · Length: @TimeSpan.FromSeconds(Model.ExistingDurationSeconds).ToString(@"m\:ss")</span>
+                <span>@(Model.ExistingOriginalFileName ?? "Saved audio") | Format: @Model.ExistingFileFormat | Length: @existingDurationText</span>
             }
             else
             {
-                <span>Format: Unknown · Length: Unknown</span>
+                <span>No file selected | Format: Unknown | Length: Unknown</span>
             }
         </p>
+        <audio controls preload="metadata" class="w-100" data-audio-preview hidden aria-label="Preview selected audio"></audio>
         @if (isEdit && !string.IsNullOrEmpty(Model.ExistingAudioPath))
         {
-            <audio controls src="@Url.Action("Audio", "Media", new { id = Model.Id })" class="w-100" aria-label="Current audio for @Model.Title"></audio>
+            <audio controls preload="none" src="@Url.Action("Audio", "Media", new { id = Model.Id })" class="w-100" aria-label="Current saved audio for @Model.Title"></audio>
         }
         <span class="it-upload-hint">MP3, M4A, WAV, FLAC, AAC, OGG, OPUS, AIFF, WMA, RAW or another audio format.</span>
     </section>
@@ -84,15 +86,19 @@
                 <input id="CustomReleaseType" name="CustomReleaseType" value="@Model.CustomReleaseType" maxlength="40" placeholder="e.g. Split EP" />
             </div>
             <div class="it-upload-field it-upload-span">
-                <label for="ReleaseTitle">Release or album title (optional)</label>
-                <input id="ReleaseTitle" name="ReleaseTitle" value="@Model.ReleaseTitle" maxlength="80" placeholder="Leave empty for a single" />
-            </div>
-            <div class="it-upload-field">
-                <label for="College">College</label>
-                <select id="College" name="College">
-                    @foreach (var college in colleges)
+                <label for="ReleaseTitle">Release or album title</label>
+                <input id="ReleaseTitle" name="ReleaseTitle" value="@Model.ReleaseTitle" maxlength="80" required placeholder="Enter a release or album title" data-release-title />
+                <span class="it-upload-hint">Required. Enter a new title or choose an existing release below.</span>
+                <label class="it-upload-check" for="UseExistingRelease">
+                    <input id="UseExistingRelease" name="UseExistingRelease" type="checkbox" value="true" checked="@Model.UseExistingRelease" data-use-existing-release />
+                    <span>This release or album already exists</span>
+                </label>
+                <input name="UseExistingRelease" type="hidden" value="false" />
+                <select id="ExistingReleaseId" name="ExistingReleaseId" aria-label="Choose an existing release" data-existing-release @(!Model.UseExistingRelease ? "hidden disabled" : "")>
+                    <option value="">Choose an existing release</option>
+                    @foreach (var release in Model.AvailableReleases)
                     {
-                        <option value="@college" selected="@(Model.College == college)">@college</option>
+                        <option value="@release.Id" data-release-type="@release.ReleaseType" data-release-title="@release.Title" selected="@(Model.ExistingReleaseId == release.Id)">@release.Title</option>
                     }
                 </select>
             </div>

@@ -77,7 +77,9 @@ public sealed class TrackUploadService
 
         if (input.FeaturedArtists?.Trim().Length > 80)
             errors.Add("Featured artists must be 80 characters or fewer.");
-        if (input.ReleaseTitle?.Trim().Length > 80)
+        if (string.IsNullOrWhiteSpace(input.ReleaseTitle))
+            errors.Add("Add a release or album title.");
+        else if (input.ReleaseTitle.Trim().Length > 80)
             errors.Add("Release or album titles must be 80 characters or fewer.");
         if (input.CustomReleaseType?.Trim().Length > 40)
             errors.Add("Custom release types must be 40 characters or fewer.");
@@ -87,8 +89,6 @@ public sealed class TrackUploadService
             errors.Add("Choose a valid release type.");
         if (!Enum.IsDefined(input.Visibility))
             errors.Add("Choose a valid visibility.");
-        if (!Colleges.Choices.Contains(input.College, StringComparer.Ordinal))
-            errors.Add("Choose a valid college.");
 
         return new TrackUploadValidationResult(errors, durationSeconds, fileFormat);
     }

@@ -18,7 +18,7 @@
     <button class="it-pill" type="submit">Search</button>
 </form>
 
-<section class="it-studio-card">
+<section class="it-studio-preview-card">
     <h2>@(string.IsNullOrWhiteSpace(Model.Search) ? "New releases" : "Search results")</h2>
     @if (Model.Tracks.Count == 0)
     {
@@ -34,14 +34,22 @@
                     {
                         <img src="@Url.Action("Cover", "Media", new { id = track.Id })" alt="Cover art for @track.Title" width="56" height="56" />
                     }
-                    <div>
-                        <a asp-controller="Tracks" asp-action="Details" asp-route-id="@track.Id">@track.Title</a>
-                        <p>@track.Uploader?.ArtistProfile?.StageName · @(track.Genre ?? "Genre not set")</p>
-                    </div>
-                    @if (track.UploaderId == currentUserId)
+                    else
                     {
-                        <span class="it-studio-yours">Yours</span>
+                        <span class="it-studio-preview-art-placeholder" aria-hidden="true">♪</span>
                     }
+                    <div class="it-studio-preview-info">
+                        <h3>@track.Title</h3>
+                        <p>@(track.Uploader?.ArtistProfile?.StageName ?? "Unknown artist"), @(track.Genre ?? "Genre not set")</p>
+                        @if (track.UploaderId == currentUserId)
+                        {
+                            <span class="it-studio-yours">Yours</span>
+                        }
+                    </div>
+                    <div class="it-studio-preview-actions">
+                        <button type="button" class="it-pill" data-play="@track.Id" data-title="@track.Title" data-artist="@(track.Uploader?.ArtistProfile?.StageName ?? "Unknown artist")" data-genre="@track.Genre" data-has-cover="@(!string.IsNullOrEmpty(track.CoverImagePath) ? "true" : "false")" aria-label="Play @track.Title by @(track.Uploader?.ArtistProfile?.StageName ?? "Unknown artist")">Play</button>
+                        <a class="it-pill it-pill-ghost" asp-controller="Tracks" asp-action="Details" asp-route-id="@track.Id">View track</a>
+                    </div>
                 </article>
             }
         </div>
