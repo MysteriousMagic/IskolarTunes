@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace IskolarTunes.Data.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261201072943_AddLibraryFolders")]
-partial class _20261201072943_AddLibraryFolders
+[Migration("20261201102540_AddLibraryFolders")]
+partial class _20261201102540_AddLibraryFolders
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -880,7 +880,7 @@ partial class _20261201072943_AddLibraryFolders
                 b.HasOne("IskolarTunes.Models.Folder", "Folder")
                     .WithMany("Playlists")
                     .HasForeignKey("FolderId")
-                    .OnDelete(DeleteBehavior.SetNull);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("IskolarTunes.Models.ApplicationUser", "Owner")
                     .WithMany()

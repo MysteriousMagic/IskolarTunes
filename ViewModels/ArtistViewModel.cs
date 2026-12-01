@@ -16,6 +16,8 @@ public class ArtistViewModel
     public string Name { get; set; } = string.Empty;
     public string? College { get; set; }
     public bool IsMe { get; set; }
+    public bool IsSavedInLibrary { get; set; }
+    public int ArtistProfileId { get; set; }
     public int TotalPlays { get; set; }
     public int TotalLikes { get; set; }
     public List<ArtistTrackViewModel> Tracks { get; set; } = new();

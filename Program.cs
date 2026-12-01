@@ -188,6 +188,7 @@ builder.Services.AddControllersWithViews(options =>
 
 builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<LibraryService>();
+builder.Services.AddScoped<CollectionService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<DedicationService>();
 builder.Services.AddScoped<TrackMetadataService>();
@@ -221,7 +222,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 
-builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+// Use Identity's normal security-stamp validation interval to avoid a SQL query on every request.
 
 // Slows down automated login/registration attacks (per IP address)
 builder.Services.AddRateLimiter(options =>

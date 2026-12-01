@@ -376,6 +376,7 @@ public class TracksController : Controller
         await using (var transaction = await _context.Database.BeginTransactionAsync())
         {
             await _dedications.HideForTrackAsync(id);
+            await _context.FolderItems.Where(item => item.TrackId == id).ExecuteDeleteAsync();
             _context.Tracks.Remove(track);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();

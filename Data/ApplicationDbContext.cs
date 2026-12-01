@@ -15,6 +15,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Track> Tracks => Set<Track>();
     public DbSet<Playlist> Playlists => Set<Playlist>();
     public DbSet<Folder> Folders => Set<Folder>();
+    public DbSet<FolderItem> FolderItems => Set<FolderItem>();
+    public DbSet<LibrarySavedRelease> LibrarySavedReleases => Set<LibrarySavedRelease>();
+    public DbSet<LibrarySavedArtist> LibrarySavedArtists => Set<LibrarySavedArtist>();
     public DbSet<PlaylistTrack> PlaylistTracks => Set<PlaylistTrack>();
     public DbSet<TrackLike> TrackLikes { get; set; }
     public DbSet<TrackPlay> TrackPlays { get; set; }
@@ -194,7 +197,47 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(playlist => playlist.Folder)
             .WithMany(folder => folder.Playlists)
             .HasForeignKey(playlist => playlist.FolderId)
-            .OnDelete(DeleteBehavior.SetNull);
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.Entity<FolderItem>(entity =>
+        {
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_FolderItems_OneTarget",
+                "([TrackId] IS NOT NULL AND [PlaylistId] IS NULL AND [ReleaseId] IS NULL) OR " +
+                "([TrackId] IS NULL AND [PlaylistId] IS NOT NULL AND [ReleaseId] IS NULL) OR " +
+                "([TrackId] IS NULL AND [PlaylistId] IS NULL AND [ReleaseId] IS NOT NULL)"));
+            entity.HasIndex(item => new { item.FolderId, item.TrackId }).IsUnique().HasFilter("[TrackId] IS NOT NULL");
+            entity.HasIndex(item => new { item.FolderId, item.PlaylistId }).IsUnique().HasFilter("[PlaylistId] IS NOT NULL");
+            entity.HasIndex(item => new { item.FolderId, item.ReleaseId }).IsUnique().HasFilter("[ReleaseId] IS NOT NULL");
+            entity.HasOne(item => item.Folder).WithMany(folder => folder.Items).HasForeignKey(item => item.FolderId)
+                .OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne(item => item.Track).WithMany().HasForeignKey(item => item.TrackId)
+                .OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne(item => item.Playlist).WithMany().HasForeignKey(item => item.PlaylistId)
+                .OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne(item => item.Release).WithMany().HasForeignKey(item => item.ReleaseId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        builder.Entity<LibrarySavedRelease>(entity =>
+        {
+            entity.HasKey(item => new { item.UserId, item.ReleaseId });
+            entity.HasIndex(item => item.SavedAt);
+            entity.HasOne(item => item.User).WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(item => item.Release).WithMany().HasForeignKey(item => item.ReleaseId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        builder.Entity<LibrarySavedArtist>(entity =>
+        {
+            entity.HasKey(item => new { item.UserId, item.ArtistProfileId });
+            entity.HasIndex(item => item.SavedAt);
+            entity.HasOne(item => item.User).WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(item => item.ArtistProfile).WithMany().HasForeignKey(item => item.ArtistProfileId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
 
         builder.Entity<Dedication>(e =>
         {

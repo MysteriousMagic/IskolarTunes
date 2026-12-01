@@ -1,0 +1,135 @@
+@using IskolarTunes.ViewModels
+@model CollectionViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    var coverClass = "it-collection-cover-" + ((Model.Id ?? 0) % 5);
+    var firstTrack = Model.Tracks.FirstOrDefault();
+}
+
+<link rel="stylesheet" href="~/css/likes.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/collections.css" asp-append-version="true" />
+@Html.AntiForgeryToken()
+
+<main class="it-collection">
+    <header class="it-collection-hero @coverClass">
+        <p class="it-collection-label">@Model.Label</p>
+        <h1>@Model.Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Model.Creator))
+        {
+            <p class="it-collection-creator">by @Model.Creator</p>
+        }
+        <p class="it-collection-summary">@Model.Summary</p>
+        <div class="it-collection-controls">
+            @if (firstTrack is not null)
+            {
+                <button type="button" class="it-collection-play" data-play="@firstTrack.Id"
+                        data-context-ids="@string.Join(",", firstTrack.QueueTrackIds)"
+                        data-title="@firstTrack.Title" data-artist="@firstTrack.ArtistName"
+                        data-genre="@firstTrack.Genre" data-has-cover="@firstTrack.HasCover.ToString().ToLowerInvariant()">Play</button>
+            }
+            else
+            {
+                <button type="button" class="it-collection-play" disabled>Play</button>
+            }
+            <button type="button" class="it-collection-shuffle" data-action="shuffle" aria-pressed="false" aria-label="Shuffle" title="Shuffle">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+                <span class="visually-hidden">Shuffle</span>
+            </button>
+            @if (Model.CanManagePlaylist && Model.Id is int playlistId)
+            {
+                <a class="it-collection-manage" data-nav="true" asp-controller="Playlists" asp-action="Details" asp-route-id="@playlistId">Manage playlist</a>
+            }
+            @if (Model.CanSaveRelease && Model.Id is int releaseId)
+            {
+                <form asp-controller="Library" asp-action="SaveRelease" asp-route-id="@releaseId" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="save" value="@(!Model.ReleaseSaved ? "true" : "false")" />
+                    <button class="it-collection-manage" type="submit">@(Model.ReleaseSaved ? "Remove from Library" : "Save to Library")</button>
+                </form>
+            }
+        </div>
+    </header>
+
+    @if (Model.Kind == "filter" || Model.Kind == "type")
+    {
+        <form class="it-collection-filters" method="get" asp-controller="Collections" asp-action="Index" asp-route-kind="@Model.Kind" data-nav="true">
+            @if (Model.Kind == "filter")
+            {
+                <label for="collectionCollege">College</label>
+                <select id="collectionCollege" class="form-select" name="college">
+                    <option value="">All colleges</option>
+                    @foreach (var college in Model.Colleges)
+                    {
+                        <option value="@college" selected="@(Model.College == college ? "selected" : null)">@college</option>
+                    }
+                </select>
+                <label for="collectionGenre">Genre</label>
+                <select id="collectionGenre" class="form-select" name="genre">
+                    <option value="">All genres</option>
+                    @foreach (var genre in Model.Genres)
+                    {
+                        <option value="@genre" selected="@(Model.Genre == genre ? "selected" : null)">@genre</option>
+                    }
+                </select>
+                <label for="collectionFilterType">Release type</label>
+                <select id="collectionFilterType" class="form-select" name="type">
+                    <option value="">All release types</option>
+                    @foreach (var releaseType in Model.ReleaseTypes)
+                    {
+                        <option value="@releaseType" selected="@(Model.Type.Equals(releaseType, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@releaseType</option>
+                    }
+                </select>
+            }
+            @if (Model.Kind == "type")
+            {
+                <label for="collectionType">Release type</label>
+                <select id="collectionType" class="form-select" name="type">
+                    @foreach (var releaseType in Model.ReleaseTypes)
+                    {
+                        <option value="@releaseType" selected="@(Model.Type.Equals(releaseType, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@releaseType</option>
+                    }
+                </select>
+            }
+            <button type="submit" class="it-collection-filter-button">Apply filters</button>
+        </form>
+        @if (Model.Kind == "filter" && !string.IsNullOrEmpty(Model.Type))
+        {
+            <a class="it-link" data-nav="true" asp-controller="Collections" asp-action="Index"
+               asp-route-kind="type" asp-route-type="@Model.Type">Open all @Model.Type releases</a>
+        }
+    }
+
+    @if (Model.Tracks.Count == 0)
+    {
+        <section class="it-collection-empty" aria-live="polite">@Model.EmptyMessage</section>
+    }
+    else
+    {
+        <div class="table-responsive it-collection-table-wrap">
+            <table class="table align-middle it-collection-table">
+                <thead>
+                    <tr>
+                        <th scope="col" class="it-collection-rank">#</th>
+                        <th scope="col">Title</th>
+                        <th scope="col">Album</th>
+                        <th scope="col">Plays</th>
+                        <th scope="col" class="it-collection-time">Time</th>
+                        <th scope="col" class="it-collection-like">Favorite</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var track in Model.Tracks)
+                    {
+                        <partial name="_TrackRow" model="track" />
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <a class="it-collection-back" data-nav="true" asp-controller="Library" asp-action="Index">Back to Library</a>
+</main>
+
+@section Scripts {
+    <script src="~/js/likes.js" asp-append-version="true"></script>
+}

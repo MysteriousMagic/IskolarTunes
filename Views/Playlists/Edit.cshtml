@@ -3,34 +3,47 @@
     ViewData["Title"] = "Edit playlist";
 }
 
-<h1 class="h3">Edit playlist</h1>
+<link rel="stylesheet" href="~/css/playlist-management.css" asp-append-version="true" />
 
-<div class="row">
-    <div class="col-md-6">
-        <form asp-action="Edit" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<main class="it-playlist-editor">
+    <header class="it-playlist-editor-header">
+        <p class="it-library-meta">Playlist settings</p>
+        <h1>Edit playlist</h1>
+        <p>Update the details and visibility of your playlist.</p>
+    </header>
+
+    <section class="it-playlist-editor-card" aria-label="Edit playlist details">
+        <form asp-action="Edit" method="post" class="it-playlist-editor-form">
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
             <input type="hidden" asp-for="Id" />
 
-            <div class="mb-3">
-                <label asp-for="Name" class="form-label"></label>
-                <input asp-for="Name" class="form-control" />
+            <div class="it-playlist-editor-field">
+                <label asp-for="Name"></label>
+                <input asp-for="Name" class="form-control" maxlength="100" />
                 <span asp-validation-for="Name" class="text-danger"></span>
             </div>
-            <div class="mb-3">
-                <label asp-for="Description" class="form-label"></label>
-                <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+            <div class="it-playlist-editor-field">
+                <label asp-for="Description"></label>
+                <textarea asp-for="Description" class="form-control" rows="4"></textarea>
                 <span asp-validation-for="Description" class="text-danger"></span>
             </div>
-            <div class="form-check mb-3">
-                <input asp-for="IsPublic" class="form-check-input" />
-                <label asp-for="IsPublic" class="form-check-label"></label>
-            </div>
+            <fieldset class="it-playlist-visibility">
+                <legend class="h6">Visibility</legend>
+                <div class="form-check">
+                    <input asp-for="IsPublic" class="form-check-input" />
+                    <label asp-for="IsPublic" class="form-check-label">Public playlist</label>
+                </div>
+                <span class="text-muted">Private playlists are visible only to you.</span>
+            </fieldset>
 
-            <button type="submit" class="btn btn-primary">Save changes</button>
-            <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+            <div class="it-playlist-editor-actions">
+                <button type="submit" class="it-pill">Save changes</button>
+                <a class="it-pill it-pill-ghost" asp-action="Details" asp-route-id="@Model.Id">Cancel</a>
+                <a class="it-pill it-pill-ghost" asp-controller="Library" asp-action="Index">Back to Library</a>
+            </div>
         </form>
-    </div>
-</div>
+    </section>
+</main>
 
 @section Scripts {
     @{

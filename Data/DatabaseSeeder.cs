@@ -75,9 +75,15 @@ public sealed class DatabaseSeeder
 
     private async Task EnsureRolesAsync()
     {
+        var existingRoles = await _roles.Roles.AsNoTracking()
+            .Where(role => role.Name != null && RequiredRoles.Contains(role.Name))
+            .Select(role => role.Name!)
+            .ToListAsync();
+        var existing = existingRoles.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         foreach (var roleName in RequiredRoles)
         {
-            if (await _roles.RoleExistsAsync(roleName))
+            if (existing.Contains(roleName))
                 continue;
 
             var result = await _roles.CreateAsync(new IdentityRole(roleName));

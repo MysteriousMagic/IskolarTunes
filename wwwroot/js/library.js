@@ -37,7 +37,13 @@
 
     document.addEventListener('submit', function (event) {
         var form = event.target;
-        if (!(form instanceof HTMLFormElement) || !form.matches('[data-library-create]')) return;
+        if (!(form instanceof HTMLFormElement)) return;
+        if (form.matches('[data-library-delete-folder]')
+            && !window.confirm('Delete this folder? Playlists inside will remain in your library.')) {
+            event.preventDefault();
+            return;
+        }
+        if (!form.matches('[data-library-create]')) return;
 
         var input = form.querySelector('[data-library-name]');
         if (!(input instanceof HTMLInputElement)) return;

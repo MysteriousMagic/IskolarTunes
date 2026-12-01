@@ -125,6 +125,12 @@
                 @if (Model.Filtered)
                 {
                     <a class="it-chip" data-nav="true" asp-controller="Home" asp-action="Index" asp-fragment="browse">Clear filters</a>
+                    <a class="it-link" data-nav="true" asp-controller="Collections" asp-action="Index" asp-route-kind="filter"
+                       asp-route-college="@Model.College" asp-route-genre="@Model.Genre">Open collection</a>
+                }
+                else
+                {
+                    <a class="it-link" data-nav="true" asp-controller="Collections" asp-action="Index" asp-route-kind="newest">See all new releases</a>
                 }
             </div>
 
@@ -150,13 +156,17 @@
             </div>
         </section>
 
-        @if (Model.Trending.Count > 0)
-        {
-            <section aria-labelledby="trendingTitle">
-                <div class="it-section-head">
-                    <h2 class="it-h2" id="trendingTitle">Trending this week</h2>
+        <section aria-labelledby="trendingTitle">
+            <div class="it-section-head">
+                <h2 class="it-h2" id="trendingTitle">Trending this week</h2>
+                @if (Model.Trending.Count > 0)
+                {
                     <a class="it-link" data-nav="true" asp-controller="Tracks" asp-action="Trending">See all</a>
-                </div>
+                }
+                <a class="it-link" data-nav="true" asp-controller="Collections" asp-action="Index" asp-route-kind="top">Charts</a>
+            </div>
+            @if (Model.Trending.Count > 0)
+            {
                 <div class="it-card it-list">
                     @for (var i = 0; i < Model.Trending.Count; i++)
                     {
@@ -177,8 +187,8 @@
                         </button>
                     }
                 </div>
-            </section>
-        }
+            }
+        </section>
 
         <div id="itPlayer" class="visually-hidden"
              data-start="@spot.Id"

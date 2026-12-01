@@ -1,0 +1,45 @@
+@model IskolarTunes.ViewModels.CollectionTrackViewModel
+<tr>
+    <td class="it-collection-rank">@Model.Position</td>
+    <td>
+        <div class="it-collection-track">
+            @if (Model.HasCover)
+            {
+                <img src="@Url.Action("Cover", "Media", new { id = Model.Id })" alt="" loading="lazy" />
+            }
+            else
+            {
+                <span class="it-collection-track-art" aria-hidden="true">♪</span>
+            }
+            <div class="it-collection-track-text">
+                <button type="button" class="it-collection-track-play" data-play="@Model.Id"
+                        data-context-ids="@string.Join(",", Model.QueueTrackIds)"
+                        data-title="@Model.Title" data-artist="@Model.ArtistName"
+                        data-genre="@Model.Genre" data-has-cover="@Model.HasCover.ToString().ToLowerInvariant()">@Model.Title</button>
+                <span>@Model.ArtistName</span>
+            </div>
+        </div>
+    </td>
+    <td>
+        @if (Model.ReleaseId is int releaseId)
+        {
+            <a data-nav="true" href="@Url.Action("Index", "Collections", new { kind = "release", id = releaseId })">@Model.Album</a>
+        }
+        else
+        {
+            @(string.IsNullOrWhiteSpace(Model.Album) ? "—" : Model.Album)
+        }
+    </td>
+    <td>@Model.Plays.ToString("N0")</td>
+    <td class="it-collection-time">@(Model.DurationSeconds > 0 ? TimeSpan.FromSeconds(Model.DurationSeconds).ToString(@"m\:ss") : "—")</td>
+    <td class="it-collection-like">
+        <div class="tt">
+            <partial name="~/Views/Tracks/_LikeButton.cshtml" model="@(new IskolarTunes.ViewModels.LikeButtonViewModel
+                     {
+                         TrackId = Model.Id,
+                         Liked = Model.LikedByMe,
+                         Count = Model.LikeCount
+                     })" />
+        </div>
+    </td>
+</tr>

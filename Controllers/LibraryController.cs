@@ -57,4 +57,71 @@ public sealed class LibraryController : Controller
 
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpGet("folders/{id:int}")]
+    public async Task<IActionResult> Folder(int id)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId is null) return Challenge();
+        var folder = await _library.GetFolderAsync(userId, id);
+        return folder is null ? NotFound() : View("Folder", folder);
+    }
+
+    [HttpPost("folders/{id:int}/items")]
+    public async Task<IActionResult> AddFolderItem(int id, string? itemKey)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId is null) return Challenge();
+        var result = await _library.AddFolderItemAsync(userId, id, itemKey);
+        SetResultMessage(result);
+        return RedirectToAction(nameof(Folder), new { id });
+    }
+
+    [HttpPost("folders/{folderId:int}/items/{itemId:int}/remove")]
+    public async Task<IActionResult> RemoveFolderItem(int folderId, int itemId)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId is null) return Challenge();
+        var result = await _library.RemoveFolderItemAsync(userId, folderId, itemId);
+        SetResultMessage(result);
+        return RedirectToAction(nameof(Folder), new { id = folderId });
+    }
+
+    [HttpPost("deletefolder/{id:int}")]
+    public async Task<IActionResult> DeleteFolder(int id)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId is null) return Challenge();
+        var result = await _library.DeleteFolderAsync(userId, id);
+        SetResultMessage(result);
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost("release/{id:int}/save")]
+    public async Task<IActionResult> SaveRelease(int id, bool save)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId is null) return Challenge();
+        var result = await _library.SaveReleaseAsync(userId, id, save);
+        SetResultMessage(result);
+        return RedirectToAction("Index", "Collections", new { kind = "release", id });
+    }
+
+    [HttpPost("artist/{id:int}/save")]
+    public async Task<IActionResult> SaveArtist(int id, bool save)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (userId is null) return Challenge();
+        var result = await _library.SaveArtistAsync(userId, id, save);
+        SetResultMessage(result);
+        return RedirectToAction("Index", new { filter = "artists" });
+    }
+
+    private void SetResultMessage(LibraryCreateResult result)
+    {
+        if (result.Success)
+            TempData["Success"] = result.Message;
+        else
+            TempData["LibraryError"] = result.Message;
+    }
 }

@@ -1,0 +1,92 @@
+@model IskolarTunes.ViewModels.LibraryFolderViewModel
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<link rel="stylesheet" href="~/css/library.css" asp-append-version="true" />
+
+<main class="it-library it-library-folder-page">
+    <header class="it-library-heading">
+        <div>
+            <p class="it-library-meta">Folder</p>
+            <h1>@Model.Name</h1>
+            <p>Organize tracks, playlists, and releases together.</p>
+        </div>
+        <a class="it-library-filter" data-nav="true" asp-controller="Library" asp-action="Index">Back to Library</a>
+    </header>
+
+    @if (TempData["Success"] is string success)
+    {
+        <p class="it-library-notice" role="status">@success</p>
+    }
+    @if (TempData["LibraryError"] is string error)
+    {
+        <p class="it-library-error" role="alert">@error</p>
+    }
+
+    <section class="it-library-folder-add" aria-labelledby="folderAddTitle">
+        <h2 id="folderAddTitle">Add to this folder</h2>
+        @if (Model.Options.Count == 0)
+        {
+            <p>There are no available tracks, playlists, or releases to add.</p>
+        }
+        else
+        {
+            <form asp-controller="Library" asp-action="AddFolderItem" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <label for="folderItemKey">Choose an item</label>
+                <select id="folderItemKey" class="form-select" name="itemKey" required>
+                    <option value="">Select an item</option>
+                    @foreach (var option in Model.Options)
+                    {
+                        <option value="@option.Value">@option.Label</option>
+                    }
+                </select>
+                <button class="it-library-create" type="submit">Add item</button>
+            </form>
+        }
+    </section>
+
+    <section class="it-library-folder-contents" aria-labelledby="folderContentsTitle">
+        <h2 id="folderContentsTitle">Folder contents <span>@Model.Items.Count</span></h2>
+        @if (Model.Items.Count == 0)
+        {
+            <p class="it-library-empty">This folder is empty. Add tracks, playlists, or releases above.</p>
+        }
+        else
+        {
+            <div class="it-library-items it-library-view-default-list">
+                @foreach (var item in Model.Items)
+                {
+                    <article class="it-library-card">
+                        <div class="it-library-card-art" aria-hidden="true">@item.Kind</div>
+                        <div class="it-library-card-content">
+                            @if (item.TrackId is int trackId)
+                            {
+                                <button class="it-library-item-link" type="button" data-play="@trackId"
+                                        data-context-ids="@string.Join(",", item.QueueTrackIds)"
+                                        data-title="@item.Name" data-artist="@item.ArtistName"
+                                        data-genre="@item.Genre" data-has-cover="@item.HasCover.ToString().ToLowerInvariant()">@item.Name</button>
+                            }
+                            else if (item.PlaylistId is int playlistId)
+                            {
+                                <h3><a data-nav="true" href="@Url.Action("Index", "Collections", new { kind = "playlist", id = playlistId })">@item.Name</a></h3>
+                            }
+                            else if (item.ReleaseId is int releaseId)
+                            {
+                                <h3><a data-nav="true" href="@Url.Action("Index", "Collections", new { kind = "release", id = releaseId })">@item.Name</a></h3>
+                            }
+                            <p class="it-library-meta">@item.Kind &middot; @item.Creator</p>
+                        </div>
+                        <div class="it-library-actions">
+                            <form asp-controller="Library" asp-action="RemoveFolderItem" asp-route-folderId="@Model.Id" asp-route-itemId="@item.Id" method="post">
+                                @Html.AntiForgeryToken()
+                                <button type="submit">Remove</button>
+                            </form>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</main>
