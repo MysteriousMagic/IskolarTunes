@@ -20,14 +20,14 @@
                 <div class="it-kicker">ISKOLARTUNES SPOTLIGHT</div>
                 <h1 id="heroTitle">@spot.Title</h1>
                 <p class="it-hero-sub">
-                    <a class="it-link-inline" asp-controller="Artists" asp-action="Details" asp-route-id="@spot.ArtistId">@spot.ArtistName</a>@(string.IsNullOrEmpty(spotSub) ? "" : " · " + spotSub)
+                    <a class="it-link-inline" data-nav="true" asp-controller="Artists" asp-action="Details" asp-route-id="@spot.ArtistId">@spot.ArtistName</a>@(string.IsNullOrEmpty(spotSub) ? "" : " · " + spotSub)
                 </p>
                 <div class="it-hero-actions">
-                    <button type="button" class="it-pill" data-play="@spot.Id">
+                    <button type="button" class="it-pill" data-play="@spot.Id" data-title="@spot.Title" data-artist="@spot.ArtistName" data-genre="@spot.Genre" data-has-cover="@(spot.HasCover ? "true" : "false")">
                         <svg class="it-icon it-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"></path></svg>
                         Play
                     </button>
-                    <a class="it-pill it-pill-ghost" asp-controller="Playlists" asp-action="Index">View playlists</a>
+                    <a class="it-pill it-pill-ghost" data-nav="true" asp-controller="Playlists" asp-action="Index">View playlists</a>
                 </div>
             }
             else
@@ -38,7 +38,7 @@
                 <div class="it-hero-actions">
                     @if (signedIn)
                     {
-                        <a class="it-pill" asp-controller="Tracks" asp-action="Create">Upload a track</a>
+                        <a class="it-pill" data-nav="true" asp-controller="Tracks" asp-action="Create">Upload a track</a>
                         <a class="it-pill it-pill-ghost" asp-controller="Playlists" asp-action="Index">View playlists</a>
                     }
                     else
@@ -92,11 +92,11 @@
         <section id="browse" aria-labelledby="collegeTitle">
             <h2 class="it-h2" id="collegeTitle">Browse by college</h2>
             <div class="it-chips">
-                <a class="it-chip@(Model.College == null ? " on" : "")" asp-controller="Home" asp-action="Index"
+                <a class="it-chip@(Model.College == null ? " on" : "")" data-nav="true" asp-controller="Home" asp-action="Index"
                    asp-route-genre="@Model.Genre" asp-fragment="shelf">All</a>
                 @foreach (var c in Colleges.Filters)
                 {
-                    <a class="it-chip@(Model.College == c ? " on" : "")" asp-controller="Home" asp-action="Index"
+                    <a class="it-chip@(Model.College == c ? " on" : "")" data-nav="true" asp-controller="Home" asp-action="Index"
                        asp-route-college="@c" asp-route-genre="@Model.Genre" asp-fragment="shelf">@c</a>
                 }
             </div>
@@ -110,7 +110,7 @@
                     @for (var i = 0; i < Model.Genres.Count; i++)
                     {
                         var g = Model.Genres[i];
-                        <a class="it-genre @Grad(i + 3)@(Model.Genre == g.Name ? " on" : "")" asp-controller="Home" asp-action="Index"
+                        <a class="it-genre @Grad(i + 3)@(Model.Genre == g.Name ? " on" : "")" data-nav="true" asp-controller="Home" asp-action="Index"
                            asp-route-college="@Model.College" asp-route-genre="@(Model.Genre == g.Name ? null : g.Name)"
                            asp-fragment="shelf">@g.Name</a>
                     }
@@ -124,7 +124,7 @@
                 <span class="it-shelf-count">@Model.Shelf.Count @Plural(Model.Shelf.Count, "song", "songs")</span>
                 @if (Model.Filtered)
                 {
-                    <a class="it-chip" asp-controller="Home" asp-action="Index" asp-fragment="browse">Clear filters</a>
+                    <a class="it-chip" data-nav="true" asp-controller="Home" asp-action="Index" asp-fragment="browse">Clear filters</a>
                 }
             </div>
 
@@ -136,7 +136,7 @@
             <div class="it-shelf-grid">
                 @foreach (var t in Model.Shelf)
                 {
-                    <button type="button" class="it-shelf" data-play="@t.Id">
+                    <button type="button" class="it-shelf" data-play="@t.Id" data-title="@t.Title" data-artist="@t.ArtistName" data-genre="@t.Genre" data-has-cover="@(t.HasCover ? "true" : "false")">
                         <span class="it-art it-art-sq @Grad(t.Id)">
                             @if (t.HasCover)
                             {
@@ -155,13 +155,13 @@
             <section aria-labelledby="trendingTitle">
                 <div class="it-section-head">
                     <h2 class="it-h2" id="trendingTitle">Trending this week</h2>
-                    <a class="it-link" asp-controller="Tracks" asp-action="Trending">See all</a>
+                    <a class="it-link" data-nav="true" asp-controller="Tracks" asp-action="Trending">See all</a>
                 </div>
                 <div class="it-card it-list">
                     @for (var i = 0; i < Model.Trending.Count; i++)
                     {
                         var t = Model.Trending[i];
-                        <button type="button" class="it-row" data-play="@t.Id">
+                        <button type="button" class="it-row" data-play="@t.Id" data-title="@t.Title" data-artist="@t.ArtistName" data-genre="@t.Genre" data-has-cover="@(t.HasCover ? "true" : "false")">
                             <span class="it-rank">@(i + 1)</span>
                             <span class="it-art it-art-sm @Grad(t.Id)">
                                 @if (t.HasCover)
@@ -180,48 +180,21 @@
             </section>
         }
 
-        <div id="itPlayer"
+        <div id="itPlayer" class="visually-hidden"
              data-start="@spot.Id"
              data-audio-url="@Url.Content("~/media/audio/")"
              data-play-url="@Url.Action("RecordPlay", "Tracks")"
              data-like-url="@Url.Action("ToggleLike", "Tracks")">
             @Html.AntiForgeryToken()
-            <ol id="itQueue" hidden>
+            <ol id="itInitialQueue" hidden>
                 @foreach (var t in queue)
                 {
                     <li data-id="@t.Id" data-title="@t.Title" data-artist="@t.ArtistName" data-genre="@t.Genre"
-                        data-liked="@(t.LikedByMe ? "1" : "0")" data-likes="@t.LikeCount"></li>
+                        data-has-cover="@(t.HasCover ? "true" : "false")" data-liked="@(t.LikedByMe ? "1" : "0")" data-likes="@t.LikeCount"></li>
                 }
             </ol>
 
-            <div class="it-dock" role="region" aria-label="Player">
-                <div class="it-vinyl it-vinyl-sm" aria-hidden="true"></div>
-                <div class="it-dock-text">
-                    <div class="it-dock-title" id="itDockTitle">@spot.Title</div>
-                    <div class="it-dock-artist" id="itDockArtist">@spot.ArtistName</div>
-                </div>
-                <button type="button" class="it-icon-btn it-dock-extra" data-action="shuffle" aria-pressed="false" aria-label="Shuffle">
-                    <svg class="it-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
-                </button>
-                <button type="button" class="it-icon-btn it-dock-extra" data-action="prev" aria-label="Previous track">
-                    <svg class="it-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20 9 12l10-8zM5 19V5"></path></svg>
-                </button>
-                <button type="button" class="it-icon-btn it-dock-play" data-action="toggle" aria-label="Play">
-                    <svg class="it-icon it-fill it-ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"></path></svg>
-                    <svg class="it-icon it-fill it-ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"></path></svg>
-                </button>
-                <button type="button" class="it-icon-btn it-dock-extra" data-action="next" aria-label="Next track">
-                    <svg class="it-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8zM19 5v14"></path></svg>
-                </button>
-                <div class="it-dock-seek it-dock-extra">
-                    <span id="itTime">0:00</span>
-                    <input type="range" class="it-seek" id="itSeek" min="0" max="100" step="0.1" value="0" aria-label="Seek" />
-                    <span id="itDur">0:00</span>
-                </div>
-                <button type="button" class="it-icon-btn it-fav" data-action="like" aria-pressed="false" aria-label="Add to favorites">
-                    <svg class="it-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8"></path></svg>
-                </button>
-            </div>
+
         </div>
     }
     else if (signedIn)

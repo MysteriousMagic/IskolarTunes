@@ -95,6 +95,7 @@
     } else {
         loadWall();
     }
+    window.addEventListener('it:init-page', loadWall);
 
     document.addEventListener('click', function (e) {
         var target = e.target instanceof Element ? e.target : null;

@@ -1573,3 +1573,378 @@ a.it-row {
 .it-pill-danger:hover {
     filter: brightness(0.95);
 }
+
+/* ===== Persistent Player Bar (FS-PLY-01) ===== */
+.it-player-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 1030;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: min(760px, calc(100% - 32px));
+    height: 72px;
+    padding: 0 18px;
+    border: 1px solid var(--it-ln);
+    border-radius: 36px;
+    background: var(--it-sf);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
+}
+
+.it-player-bar .it-vinyl-sm {
+    flex: none;
+}
+
+.it-player-bar .it-dock-text {
+    width: 160px;
+    min-width: 0;
+}
+
+.it-player-bar .it-dock-title {
+    font-size: 14px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.it-player-bar .it-dock-artist {
+    color: var(--it-mu);
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.it-player-bar .it-dock-play {
+    width: 48px;
+    height: 48px;
+    background: var(--it-pb);
+    color: var(--it-pt);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.it-player-bar .it-dock-play:hover {
+    filter: brightness(1.08);
+}
+
+.it-player-bar .it-dock-seek {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--it-mu);
+    font-size: 13px;
+    min-width: 0;
+}
+
+.it-player-bar .it-seek {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    min-width: 0;
+    height: 5px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--it-ac) var(--p, 0%), var(--it-ln) var(--p, 0%));
+    cursor: pointer;
+    outline-offset: 6px;
+}
+
+.it-player-bar .it-seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--it-ac);
+}
+
+.it-player-bar .it-seek::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--it-ac);
+}
+
+.it-player-bar .it-icon-btn.on {
+    color: var(--it-ac);
+}
+
+.it-player-bar .it-fav {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ===== Player Side Panel (FS-PLY-07 to 09) ===== */
+.it-player-panel {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 340px;
+    max-width: 100%;
+    z-index: 1040;
+    background: var(--it-sf);
+    border-left: 1px solid var(--it-ln);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, .3);
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+body.it-panel-open .it-player-panel {
+    transform: translateX(0);
+}
+
+.it-player-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px;
+    border-bottom: 1px solid var(--it-ln);
+}
+
+.it-player-panel-header h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.it-player-panel-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--it-ln);
+}
+
+.it-player-panel-tab {
+    flex: 1;
+    padding: 12px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--it-mu);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+}
+
+.it-player-panel-tab:hover {
+    color: var(--it-tx);
+}
+
+.it-player-panel-tab.active {
+    color: var(--it-ac);
+    border-bottom-color: var(--it-ac);
+}
+
+.it-player-panel-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.it-player-panel-body {
+    display: none;
+}
+
+.it-player-panel-body.active {
+    display: block;
+}
+
+.it-np-art {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.it-np-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.it-np-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.it-np-title {
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.it-np-artist {
+    color: var(--it-mu);
+    font-size: 13px;
+}
+
+.it-queue-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.it-queue-item {
+    padding: 0;
+    border-bottom: 1px solid var(--it-ln);
+}
+
+.it-queue-button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 0;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    text-align: left;
+}
+
+.it-queue-item:last-child {
+    border-bottom: 0;
+}
+
+.it-queue-item.is-current .it-queue-title,
+.it-queue-item.is-current .it-queue-artist {
+    color: var(--it-ac);
+}
+
+.it-queue-art {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.it-queue-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.it-queue-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.it-queue-title {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.it-queue-artist {
+    color: var(--it-mu);
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Mobile adjustments */
+@media (max-width: 767.98px) {
+    .it-player-bar {
+        height: 64px;
+        padding: 0 12px;
+        bottom: 12px;
+        width: calc(100% - 24px);
+    }
+
+    .it-player-bar .it-dock-extra {
+        display: none;
+    }
+
+    .it-player-bar .it-dock-text {
+        flex: 1;
+        width: auto;
+    }
+
+    .it-player-bar .it-dock-seek {
+        flex: 1;
+    }
+
+    .it-player-panel {
+        width: 100%;
+        max-width: 100%;
+    }
+}
+
+/* Body padding for player bar */
+body.it-has-player .it-main {
+    padding-bottom: 130px;
+}
+
+body.it-has-player.it-panel-open .it-main {
+    padding-bottom: 130px;
+}
+
+/* Now playing card vinyl spins only when playing */
+.it-vinyl {
+    animation-play-state: paused;
+}
+
+body.it-is-playing .it-vinyl {
+    animation-play-state: running;
+}
+
+body:not(.it-has-player) .it-player-bar {
+    display: none;
+}
+
+.it-player-bar .it-dock-text {
+    flex: 0 1 120px;
+    width: 120px;
+}
+
+.it-player-bar .it-volume {
+    width: 64px;
+    flex: none;
+    accent-color: var(--it-ac);
+}
+
+.it-player-bar [data-action="show-panel"] {
+    flex: none;
+    max-width: 36px;
+    overflow: hidden;
+    font-size: 0;
+}
+
+.it-player-bar [data-action="show-panel"]::before {
+    font-size: 11px;
+}
+
+.it-player-bar [data-panel-tab="queue"]::before {
+    content: "Queue";
+}
+
+.it-player-bar [data-panel-tab="now"]::before {
+    content: "Details";
+}
+
+@media (max-width: 767.98px) {
+    .it-player-bar .it-volume,
+    .it-player-bar [data-action="repeat"],
+    .it-player-bar .it-dock-extra,
+    .it-player-bar .it-vinyl-sm,
+    .it-player-bar [data-action="show-panel"] {
+        display: none;
+    }
+}
