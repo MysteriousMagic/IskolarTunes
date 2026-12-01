@@ -1,19 +1,57 @@
-﻿using IskolarTunes.Models;
+﻿namespace IskolarTunes.ViewModels;
 
-namespace IskolarTunes.ViewModels;
-
-public class LikedTrackViewModel
+public enum LibraryItemKind
 {
-    public int Id { get; set; }
-    public string Title { get; set; } = string.Empty;
-    public string ArtistName { get; set; } = string.Empty;
-    public bool HasCover { get; set; }
+    LikedSongs,
+    Playlist,
+    Folder,
+    Album,
+    Single,
+    ExtendedPlay,
+    Mixtape,
+    Artist
 }
 
-public class LibraryViewModel
+public sealed class LikedTrackViewModel
 {
-    public List<Playlist> Playlists { get; set; } = new();
-    public List<LikedTrackViewModel> Liked { get; set; } = new();
-    public bool Grid { get; set; }
-    public bool LikedFirst { get; set; }
+    public int Id { get; init; }
+    public string Title { get; init; } = string.Empty;
+    public string ArtistName { get; init; } = string.Empty;
+    public bool HasCover { get; init; }
+}
+
+public sealed class LibraryItemViewModel
+{
+    public int Id { get; init; }
+    public LibraryItemKind Kind { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string Creator { get; init; } = string.Empty;
+    public int Count { get; init; }
+    public DateTime AddedAt { get; init; }
+    public int? ReleaseYear { get; init; }
+
+    public string KindLabel => Kind switch
+    {
+        LibraryItemKind.LikedSongs => "Playlist",
+        LibraryItemKind.Playlist => "Playlist",
+        LibraryItemKind.Folder => "Folder",
+        LibraryItemKind.Album => "Album",
+        LibraryItemKind.Single => "Single",
+        LibraryItemKind.ExtendedPlay => "Extended play",
+        LibraryItemKind.Mixtape => "Mixtape",
+        LibraryItemKind.Artist => "Artist",
+        _ => "Collection"
+    };
+}
+
+public sealed class LibraryViewModel
+{
+    public IReadOnlyList<LibraryItemViewModel> Items { get; init; } = [];
+    public IReadOnlyList<LikedTrackViewModel> LikedTracks { get; init; } = [];
+    public string Filter { get; init; } = "all";
+    public string Sort { get; init; } = "recents";
+    public string View { get; init; } = "default-list";
+    public string Query { get; init; } = string.Empty;
+    public bool LikedFirst { get; init; }
+    public int ResultCount => Items.Count;
 }
