@@ -78,7 +78,20 @@ public class TracksController : Controller
 
         var liked = await _context.TrackLikes.AnyAsync(l => l.TrackId == id && l.UserId == userId);
         var count = await _context.TrackLikes.CountAsync(l => l.TrackId == id);
-        return Json(new { liked, count });
+        var favoriteCount = await _context.Tracks.PublicTracks()
+            .CountAsync(t => t.Likes.Any(l => l.UserId == userId));
+        return Json(new { liked, count, favoriteCount });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> FavoriteCount()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId == null) return Challenge();
+
+        var count = await _context.Tracks.PublicTracks()
+            .CountAsync(t => t.Likes.Any(l => l.UserId == userId));
+        return Json(new { count });
     }
 
     [HttpPost, ValidateAntiForgeryToken]

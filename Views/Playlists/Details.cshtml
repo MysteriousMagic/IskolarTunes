@@ -52,7 +52,7 @@ else
                 {
                     <tr>
                         <td>@pt.Position</td>
-                        <td><a asp-controller="Tracks" asp-action="Details" asp-route-id="@pt.TrackId">@pt.Track?.Title</a></td>
+                        <td><a data-nav="true" asp-controller="Tracks" asp-action="Details" asp-route-id="@pt.TrackId">@pt.Track?.Title</a></td>
                         <td>@pt.Track?.Uploader?.ArtistProfile?.StageName</td>
                         <td>
                             <div class="tt">
@@ -64,10 +64,11 @@ else
                                          })" />
                             </div>
                         </td>
-                        <td><audio controls preload="none" data-track-id="@pt.TrackId"
-                                   data-play-url="@Url.Action("RecordPlay", "Tracks", new { id = pt.TrackId })"
-                                   aria-label="Audio player for @pt.Track?.Title by @(pt.Track?.Uploader?.ArtistProfile?.StageName ?? "Unknown artist")"
-                                   src="@Url.Action("Audio", "Media", new { id = pt.TrackId })" style="max-width:220px"></audio></td>
+                        <td><button type="button" class="btn btn-sm btn-outline-primary" data-play="@pt.TrackId"
+                                    data-title="@pt.Track?.Title" data-artist="@(pt.Track?.Uploader?.ArtistProfile?.StageName ?? "Unknown artist")"
+                                    data-genre="@pt.Track?.Genre" data-has-cover="@(!string.IsNullOrEmpty(pt.Track?.CoverImagePath) ? "true" : "false")">
+                            Play
+                        </button></td>
                         <td>
                             @if (isOwner)
                             {

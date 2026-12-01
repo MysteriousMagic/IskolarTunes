@@ -23,7 +23,9 @@ function reportRequestFailure(message) {
 document.addEventListener('click', async (e) => {
     const target = e.target instanceof Element ? e.target : null;
     const btn = target && target.closest('.tt-like');
-    if (!btn || btn.disabled) return;
+    if (!btn) return;
+    e.stopPropagation();
+    if (btn.disabled) return;
 
     btn.disabled = true;
     try {
@@ -40,11 +42,33 @@ document.addEventListener('click', async (e) => {
         btn.setAttribute('aria-pressed', String(data.liked));
         btn.setAttribute('aria-label', data.liked ? 'Unlike this track' : 'Like this track');
         count.textContent = String(data.count);
+        window.dispatchEvent(new CustomEvent('favorite:changed', {
+            detail: { trackId: Number(btn.dataset.trackId), liked: data.liked, count: data.count, favoriteCount: data.favoriteCount }
+        }));
     } catch (error) {
         console.error(error);
         reportRequestFailure('Could not update the like. Please try again.');
     } finally {
         btn.disabled = false;
+    }
+}, true);
+
+window.addEventListener('favorite:changed', (event) => {
+    const detail = event.detail || {};
+    if (!Number.isInteger(Number(detail.trackId)) || typeof detail.liked !== 'boolean') return;
+
+    document.querySelectorAll('.tt-like').forEach((button) => {
+        if (Number(button.dataset.trackId) !== Number(detail.trackId)) return;
+        button.classList.toggle('is-liked', detail.liked);
+        button.setAttribute('aria-pressed', String(detail.liked));
+        button.setAttribute('aria-label', detail.liked ? 'Unlike this track' : 'Like this track');
+        const count = button.querySelector('.tt-count');
+        if (count && Number.isInteger(detail.count)) count.textContent = String(detail.count);
+    });
+
+    const library = document.getElementById('itLibraryLink');
+    if (library && Number.isInteger(detail.favoriteCount)) {
+        library.textContent = detail.favoriteCount > 0 ? 'Library (' + detail.favoriteCount + ')' : 'Library';
     }
 });
 

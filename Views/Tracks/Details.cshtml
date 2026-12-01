@@ -27,11 +27,11 @@
         <p class="mb-1">Genre: @(Model.Genre ?? "Not set")</p>
         <p class="mb-3">Uploaded: @Model.UploadedAt.ToString("MMM d, yyyy")</p>
         <p>@Model.Description</p>
-        <audio controls src="@Url.Action("Audio", "Media", new { id = Model.Id })"
-               data-track-id="@Model.Id"
-               data-play-url="@Url.Action("RecordPlay", "Tracks", new { id = Model.Id })"
-               aria-label="Audio player for @Model.Title by @(Model.Uploader?.ArtistProfile?.StageName ?? "Unknown artist")"
-               class="w-100 my-3"></audio>
+        <button type="button" class="btn btn-primary my-3" data-play="@Model.Id"
+                data-title="@Model.Title" data-artist="@(Model.Uploader?.ArtistProfile?.StageName ?? "Unknown artist")"
+                data-genre="@Model.Genre" data-has-cover="@(!string.IsNullOrEmpty(Model.CoverImagePath) ? "true" : "false")">
+            Play
+        </button>
 
         <div class="d-flex flex-wrap align-items-center gap-2">
             <div class="tt">
@@ -48,7 +48,7 @@
                 <a class="btn btn-primary" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
                 <a class="btn btn-outline-danger" asp-action="Delete" asp-route-id="@Model.Id">Delete</a>
             }
-            <a class="btn btn-outline-secondary" asp-action="Index">Back to tracks</a>
+            <a class="btn btn-outline-secondary" data-nav="true" asp-action="Index">Back to tracks</a>
         </div>
     </div>
 </div>
