@@ -235,6 +235,17 @@ summary:focus-visible {
         align-items: center;
         gap: 22px;
         padding-bottom: 0;
+        min-width: 0;
+    }
+
+    .it-tabs,
+    .it-actions {
+        flex-wrap: nowrap;
+        flex: 0 0 auto;
+    }
+
+    .it-search-wrap {
+        min-width: 0;
     }
 }
 
