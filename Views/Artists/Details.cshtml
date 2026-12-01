@@ -18,7 +18,16 @@
 
 <div class="it-stack">
     <section class="it-hero it-artist-hero" aria-labelledby="artistName">
-        <div class="it-artist-avatar" aria-hidden="true">@initial</div>
+        <div class="it-artist-avatar" aria-hidden="true">
+            @if (Model.HasProfilePhoto)
+            {
+                <img src="@Url.Action("ArtistPhoto", "Media", new { userId = Model.Id })" alt="" />
+            }
+            else
+            {
+                @initial
+            }
+        </div>
         <div class="it-hero-copy">
             <div class="it-kicker">ARTIST@(string.IsNullOrWhiteSpace(Model.College) ? "" : " · " + Model.College)</div>
             <h1 id="artistName">@Model.Name</h1>
@@ -27,7 +36,7 @@
                 @if (Model.IsMe)
                 {
                     <a class="it-pill" asp-controller="Tracks" asp-action="Create">Upload a track</a>
-                    <a class="it-pill it-pill-ghost" asp-area="" asp-controller="Settings" asp-action="Index" asp-fragment="account">Edit profile</a>
+                    <a class="it-pill it-pill-ghost" asp-area="" asp-controller="ArtistSettings" asp-action="Index" asp-fragment="artist-profile">Edit profile</a>
                 }
                 else
                 {

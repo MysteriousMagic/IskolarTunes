@@ -15,6 +15,7 @@ public class ArtistViewModel
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string? College { get; set; }
+    public bool HasProfilePhoto { get; set; }
     public bool IsMe { get; set; }
     public int TotalPlays { get; set; }
     public int TotalLikes { get; set; }

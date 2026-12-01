@@ -259,7 +259,9 @@ public class ProfileService
         foreach (var l in u.Links)
         {
             var href = SocialLinkRules.ToHref(l.Platform, l.Value);
-            if (href != null && !href.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) continue;
+            if (href != null
+                && !href.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                && !href.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) continue;
 
             profile.Links.Add(new PublicLinkViewModel
             {
@@ -299,13 +301,18 @@ public class ProfileService
         var tracks = await _db.Tracks.AsNoTracking()
             .Where(t => t.UploaderId == userId)
             .OrderBy(t => t.UploadedAt)
-            .Select(t => new { t.Id, t.Title, t.Genre, t.UploadedAt, t.PlayCount })
+            .Select(t => new { t.Id, t.Title, t.Genre, t.UploadedAt, t.PlayCount, LikeCount = t.Likes.Count() })
             .ToListAsync();
+        var artist = await _db.ArtistProfiles.AsNoTracking()
+            .Where(profile => profile.UserId == userId)
+            .Select(profile => new { profile.StageName, profile.Status, profile.IsVerified })
+            .SingleOrDefaultAsync();
 
         return new
         {
             exportedAt = DateTime.UtcNow,
             account = new { u.UserName, u.Email, u.PhoneNumber, u.CreatedAt, u.TwoFactorEnabled },
+            artist,
             profile = new
             {
                 u.FullName,

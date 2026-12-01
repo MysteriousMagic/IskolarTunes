@@ -41,7 +41,9 @@ public class DedicationService
             .Where(d => !d.IsHidden && d.TrackId != null && d.Track != null
                 && d.Track.Visibility == TrackVisibility.Public
                 && d.Track.Uploader!.ArtistProfile != null
-                && d.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)
+                && d.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved
+                && !_db.UserSettings.Any(setting => setting.UserId == d.Track.UploaderId
+                    && setting.Key == "allowded" && setting.Value == "0"))
             .OrderByDescending(d => d.CreatedAt)
             .ThenByDescending(d => d.Id)
             .Take(take)
@@ -63,7 +65,9 @@ public class DedicationService
             .Where(d => d.Id == id && !d.IsHidden && d.TrackId != null
                 && d.Track != null && d.Track.Visibility == TrackVisibility.Public
                 && d.Track.Uploader!.ArtistProfile != null
-                && d.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)
+                && d.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved
+                && !_db.UserSettings.Any(setting => setting.UserId == d.Track.UploaderId
+                    && setting.Key == "allowded" && setting.Value == "0"))
             .Select(d => new DedicationDetailsViewModel
             {
                 Id = d.Id,
@@ -80,6 +84,8 @@ public class DedicationService
     public async Task<IReadOnlyList<DedicationTrackOption>> GetComposeOptionsAsync()
     {
         return await _db.Tracks.AsNoTracking().PublicTracks()
+            .Where(track => !_db.UserSettings.Any(setting => setting.UserId == track.UploaderId
+                && setting.Key == "allowded" && setting.Value == "0"))
             .OrderBy(t => t.Title)
             .ThenBy(t => t.Id)
             .Take(60)
@@ -111,6 +117,12 @@ public class DedicationService
         var trackExists = await _db.Tracks.PublicTracks().AnyAsync(t => t.Id == trackId);
         if (!trackExists)
             return DedicationOperationResult.Fail("Choose a song to dedicate.", StatusCodes.Status404NotFound);
+
+        var acceptsDedications = await _db.Tracks.PublicTracks().AnyAsync(track => track.Id == trackId
+            && !_db.UserSettings.Any(setting => setting.UserId == track.UploaderId
+                && setting.Key == "allowded" && setting.Value == "0"));
+        if (!acceptsDedications)
+            return DedicationOperationResult.Fail("This artist does not accept dedications on this track.", StatusCodes.Status403Forbidden);
 
         var since = DateTime.UtcNow.AddHours(-1);
         var recentCount = await _db.Dedications
@@ -154,7 +166,9 @@ public class DedicationService
             d.Id == dedicationId && !d.IsHidden && d.TrackId != null
             && d.Track != null && d.Track.Visibility == TrackVisibility.Public
             && d.Track.Uploader!.ArtistProfile != null
-            && d.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved);
+            && d.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved
+            && !_db.UserSettings.Any(setting => setting.UserId == d.Track.UploaderId
+                && setting.Key == "allowded" && setting.Value == "0"));
         if (!isVisible)
             return DedicationOperationResult.Fail("Dedication not found.", StatusCodes.Status404NotFound);
 

@@ -56,7 +56,12 @@ public static class SocialLinkRules
         _ => value
     };
 
-    public static bool TryNormalize(SocialPlatform platform, string? raw, out string normalized, out string error)
+    public static bool TryNormalize(
+        SocialPlatform platform,
+        string? raw,
+        out string normalized,
+        out string error,
+        bool allowHttp = false)
     {
         normalized = string.Empty;
         error = string.Empty;
@@ -95,7 +100,11 @@ public static class SocialLinkRules
 
         var text = input.Contains("://") ? input : "https://" + input;
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)) { error = "Enter a valid link."; return false; }
-        if (uri.Scheme != Uri.UriSchemeHttps) { error = "Links must start with https://"; return false; }
+        if (uri.Scheme != Uri.UriSchemeHttps && !(allowHttp && uri.Scheme == Uri.UriSchemeHttp))
+        {
+            error = allowHttp ? "Links must start with http:// or https://" : "Links must start with https://";
+            return false;
+        }
         if (!string.IsNullOrEmpty(uri.UserInfo)) { error = "Remove the username and password from the link."; return false; }
         if (uri.HostNameType != UriHostNameType.Dns || !uri.Host.Contains('.'))
         {

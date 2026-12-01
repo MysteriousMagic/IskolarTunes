@@ -1,7 +1,7 @@
 @page "/Account/ArtistPending"
 @model ArtistPendingModel
 @{
-    ViewData["Title"] = "Artist account pending";
+    ViewData["Title"] = Model.IsDeactivated ? "Reactivate artist account" : "Artist account pending";
     Layout = "_AuthLayout";
 }
 
@@ -16,6 +16,14 @@
         <h1 class="it-auth-title">Your artist application was not approved</h1>
         <p class="it-auth-sub">@Model.ReviewNote</p>
         <a class="it-auth-go" asp-controller="Home" asp-action="Index">Back to IskolarTunes</a>
+    }
+    else if (Model.IsDeactivated)
+    {
+        <h1 class="it-auth-title">Your artist account is deactivated</h1>
+        <p class="it-auth-sub">Your artist profile and public tracks are hidden. Reactivate your account to return to the Studio.</p>
+        <form method="post" asp-page-handler="Reactivate">
+            <button type="submit" class="it-auth-go">Reactivate your artist account</button>
+        </form>
     }
     else
     {

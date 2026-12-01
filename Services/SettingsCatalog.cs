@@ -89,7 +89,9 @@ public static class SettingsCatalog
         T("keyson", 9, "Keyboard shortcuts", "Turn the shortcuts below on or off", true),
 
         // 10 Artist tools
-        C("dgen", 10, "Default genre", "Pre-filled on new uploads", new[] { "OPM", "Pop", "Rock", "Hip-Hop" }, 0),
+        C("dgen", 10, "Default genre", "Pre-filled on new uploads", new[] { "Pop", "Rock", "Hip-Hop", "Acoustic" }, 0),
+        T("expnew", 10, "Mark new uploads explicit", "Pre-check explicit content on new uploads", false),
+        T("allowfollows", 10, "Allow follows", "Let listeners follow your artist profile", true),
         T("pubplays", 10, "Show play counts", "Let listeners see how often a song is played", true),
         T("allowded", 10, "Allow dedications on my songs", "Let people dedicate your songs", true),
     };

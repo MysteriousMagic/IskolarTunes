@@ -30,7 +30,7 @@
             @if (appUser != null && await UserManager.IsInRoleAsync(appUser, RoleNames.Artist))
             {
                 var artistStatus = await ArtistAccounts.GetStatusAsync(appUser.Id);
-                if (artistStatus is ArtistStatus.Pending or ArtistStatus.Rejected)
+                if (artistStatus is ArtistStatus.Pending or ArtistStatus.Rejected or ArtistStatus.Deactivated)
                 {
                     <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/ArtistPending">Artist application status</a></li>
                 }

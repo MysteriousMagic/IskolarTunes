@@ -33,6 +33,19 @@ public class MediaController : Controller
         return ServeFile(fileName, "audio");
     }
 
+    [HttpGet("media/artist-photo/{userId}")]
+    public async Task<IActionResult> ArtistPhoto(string userId)
+    {
+        var viewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var fileName = await _context.ArtistProfiles.AsNoTracking()
+            .Where(profile => profile.UserId == userId
+                && (profile.UserId == viewerId || profile.Status == ArtistStatus.Approved))
+            .Select(profile => profile.ProfilePhotoPath)
+            .FirstOrDefaultAsync();
+
+        return ServeFile(fileName, "profile-photos");
+    }
+
     [HttpGet("media/cover/{id:int}")]
     public async Task<IActionResult> Cover(int id)
     {

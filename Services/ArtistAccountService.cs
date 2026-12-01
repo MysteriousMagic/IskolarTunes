@@ -28,6 +28,16 @@ public class ArtistAccountService
         .Select(profile => profile.ReviewNote)
         .SingleOrDefaultAsync();
 
+    public async Task<bool> DeactivateAsync(string userId) =>
+        await _db.ArtistProfiles
+            .Where(profile => profile.UserId == userId && profile.Status == ArtistStatus.Approved)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(profile => profile.Status, ArtistStatus.Deactivated)) > 0;
+
+    public async Task<bool> ReactivateAsync(string userId) =>
+        await _db.ArtistProfiles
+            .Where(profile => profile.UserId == userId && profile.Status == ArtistStatus.Deactivated)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(profile => profile.Status, ArtistStatus.Approved)) > 0;
+
     public async Task<ArtistProfileResult> CreatePendingProfileAsync(string userId, string? stageName)
     {
         stageName = stageName?.Trim();

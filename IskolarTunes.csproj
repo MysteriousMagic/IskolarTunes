@@ -4,6 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
     <UserSecretsId>aspnet-IskolarTunes-018df507-d9c1-4b73-8c16-e36e1dbfc799</UserSecretsId>
   </PropertyGroup>
 
@@ -24,6 +25,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
   </ItemGroup>
 

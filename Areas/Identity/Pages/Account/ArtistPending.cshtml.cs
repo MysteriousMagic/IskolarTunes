@@ -24,6 +24,7 @@ public class ArtistPendingModel : PageModel
     }
 
     public bool IsRejected { get; private set; }
+    public bool IsDeactivated { get; private set; }
     public string? ReviewNote { get; private set; }
 
     public async Task<IActionResult> OnGetAsync()
@@ -42,8 +43,26 @@ public class ArtistPendingModel : PageModel
             ReviewNote = await _artists.GetReviewNoteAsync(user.Id);
             return Page();
         }
+        if (status == ArtistStatus.Deactivated)
+        {
+            IsDeactivated = true;
+            return Page();
+        }
 
         await _signInManager.SignOutAsync();
         return RedirectToPage("./ArtistLogin");
+    }
+
+    public async Task<IActionResult> OnPostReactivateAsync()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        if (await _artists.GetStatusAsync(user.Id) != ArtistStatus.Deactivated)
+            return RedirectToPage();
+        if (!await _artists.ReactivateAsync(user.Id))
+            return StatusCode(StatusCodes.Status409Conflict);
+
+        return LocalRedirect("/studio");
     }
 }

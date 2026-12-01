@@ -151,7 +151,7 @@ The A. Foundation branches are already merged; follow the remaining dependency-a
 
 ## 7. Roadmap overview
 
-Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if time runs short. `[~]` means the branch foundation is merged but its spec still has an identified follow-up; finish that work in the named downstream branch rather than recreating the branch.
+Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if time runs short. `[~]` means the branch foundation is implemented or merged but its spec still has an identified follow-up; finish that work in the named downstream branch rather than recreating the branch.
 
 | Done | Branch | Pri. | Depends on |
 |---|---|---|---|
@@ -162,15 +162,15 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [x] | `feature/external-login` | Should | none |
 | [x] | `feature/artist-studio` (implemented on branch; not yet merged) | Must | artist-accounts, track-metadata, upload-form-v2 |
 | [x] | `feature/upload-form-v2` (implemented on branch; not yet merged) | Must | track-metadata, artist-accounts |
-| [ ] | `feature/artist-settings` | Should | artist-studio |
+| [~] | `feature/artist-settings` (implemented on branch; follow-request enforcement remains) | Should | artist-studio |
 | [ ] | `feature/persistent-player` | Must | none |
 | [ ] | `feature/library` | Must | none (folders included) |
 | [ ] | `feature/search-results` | Must | track-metadata |
 | [ ] | `feature/collections` | Must | track-metadata |
 | [ ] | `feature/journey-player` | Should | persistent-player |
-| [ ] | `feature/follows` | Should | artist-accounts |
+| [ ] | `feature/follows` | Should | artist-accounts, artist-settings |
 | [ ] | `feature/catalogues` | Should | track-metadata, collections |
-| [x] | `feature/dedications` | Should | track-metadata (artist setting check later) |
+| [x] | `feature/dedications` | Should | track-metadata (allowded enforcement implemented in artist-settings) |
 | [ ] | `feature/notifications` | Should | follows, dedications |
 | [ ] | `feature/listener-profile` | Should | follows |
 | [ ] | `feature/explicit-content` | Should | track-metadata, upload-form-v2 |
@@ -180,7 +180,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [ ] | `feature/tests` | Should | all features |
 | [ ] | `release/final` | Must | everything |
 
-**Recommended next sequence from this snapshot:** merge `feature/upload-form-v2` first (the current `feature/artist-studio` branch is based on it), then review and merge Studio, followed by `feature/artist-settings`. Listener foundations (`persistent-player`, `library`, `search-results`, and `collections`) can proceed independently once their listed dependencies are met. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `follows` before `notifications` and `listener-profile`; `notifications` after both `follows` and `dedications`; `listening-activity` after `persistent-player` (and reuse Recents if `collections` is already built). Do `ui-polish`, `tests`, and `release/final` after feature work.
+**Recommended next sequence from this snapshot:** merge `feature/upload-form-v2` first (the current `feature/artist-studio` branch is based on it), then review and merge Studio, followed by `feature/artist-settings`. Complete `feature/follows` after artist settings so follow requests enforce `allowfollows`; listener foundations (`persistent-player`, `library`, `search-results`, and `collections`) can proceed independently once their listed dependencies are met. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `notifications` after both `follows` and `dedications`; `listener-profile` after `follows`; `listening-activity` after `persistent-player` (and reuse Recents if `collections` is already built). Do `ui-polish`, `tests`, and `release/final` after feature work.
 
 ---
 
@@ -321,10 +321,15 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 
 #### `feature/artist-settings`
 **Goal:** the artist settings page. **FSD:** SCR-14 (FS-ASET-01 to FS-ASET-06), Appendix A.2. **Guide:** PG-15.
-- Same two-pane page as the listener Settings, title "Artist settings", button "Back to studio", sections: Artist profile, Uploads, Audience & privacy, Notifications, Security, Display, Advanced, About. `// TODO(decision)`: reuse `SettingsCatalog` with an artist scope or add a second list.
-- Real actions: Bio (max 500), Profile photo (png, jpg, webp; max 2 MB; square; at least 400 px; GUID file name; delete the old file), Social links (http/https only, max 5), College.
-- Upload defaults pre-fill the upload form. Audience: allow follows (off hides the Follow button and refuses the request), allow dedications on my songs (`allowded`), show play counts (`pubplays`), mark new uploads explicit.
-- "Deactivate artist account" sets `Deactivated` (profile and tracks disappear, reversible: login shows "Reactivate your artist account"). "Delete account" needs the password and removes tracks, files and the profile. "Export my data" returns JSON of tracks and statistics.
+
+**Status:** Implemented on `feature/artist-settings`; not merged. Follow-request enforcement remains in `feature/follows`.
+
+- Same two-pane page as the listener Settings, title "Artist settings", button "Back to studio", sections: Artist profile, Uploads, Audience & privacy, Notifications, Security, Display, Advanced, About. Artist controls use the existing `SettingsCatalog`/`UserSettingsService` with an artist-specific page; listener Settings behavior remains unchanged.
+- Real actions: Bio (max 500), Profile photo (png, jpg, webp; max 2 MB; square; at least 400 px; GUID file name; replace or delete the old file), Social links (http/https only, max 5), College.
+- Upload defaults pre-fill the upload form. Audience: persist allow follows (`allowfollows`; `feature/follows` hides the Follow button and refuses requests when off), allow dedications on my songs (`allowded`, enforced on the wall, composer, details and create request), show play counts (`pubplays`), mark new uploads explicit.
+- "Deactivate artist account" sets `Deactivated` for approved artists (profile and tracks disappear; login shows "Reactivate your artist account"). "Delete account" uses the existing password confirmation and removes tracks, files and the profile. "Export my data" returns JSON of tracks and statistics.
+- Persistence migration: `AddArtistSettings` adds the artist photo path and expands the shared bio column; it is generated but **not applied**.
+- Automated QA: `tests/IskolarTunes.Tests` covers the artist preference defaults and social-link URL rules.
 
 ### C. Listener side
 
@@ -413,7 +418,7 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 5. Link/blocked-word filter → "Please rephrase your message." (word list is a placeholder, see open decisions #3).
 6. Sender name resolution (Anonymous / typed / "A fellow iskolar").
 7. Save; `// TODO(notifications)` left where the recipient notification goes once `feature/notifications` exists.
-- `allowded` gating (artist turned off dedications) is **not yet implemented** — waits on `feature/artist-settings`.
+- `allowded` gating is implemented in `feature/artist-settings`: disabled artists' tracks are omitted from composer options and existing wall/details are hidden; create requests are rejected.
 
 **Done when** — confirmed: anonymous/named/blank senders correct, empty-field validation correct, rate limit enforced, deleting a track hides its dedications without error.
 

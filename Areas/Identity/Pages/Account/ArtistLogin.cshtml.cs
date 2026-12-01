@@ -122,7 +122,7 @@ public class ArtistLoginModel : PageModel
         }
 
         var status = await _artists.GetStatusAsync(user.Id);
-        if (status is ArtistStatus.Pending or ArtistStatus.Rejected)
+        if (status is ArtistStatus.Pending or ArtistStatus.Rejected or ArtistStatus.Deactivated)
             return RedirectToPage("./ArtistPending");
         if (status == ArtistStatus.Approved)
             return LocalRedirect("/studio");

@@ -46,7 +46,7 @@
                 <a class="@Active("Preview")" asp-controller="Studio" asp-action="Preview">Browse preview</a>
             </nav>
             <div class="it-studio-sidebar-bottom">
-                <a asp-controller="Settings" asp-action="Index">Artist settings</a>
+                <a asp-controller="ArtistSettings" asp-action="Index">Artist settings</a>
                 <a asp-controller="Home" asp-action="Index">Listener view</a>
                 <button type="button" id="themeToggle" class="it-studio-theme" aria-label="Switch to dark mode" title="Switch to dark mode">Toggle theme</button>
                 <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })" method="post">

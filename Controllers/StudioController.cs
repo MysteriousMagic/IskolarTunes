@@ -18,6 +18,7 @@ public class StudioController : Controller
     private readonly DedicationService _dedications;
     private readonly TrackMetadataService _trackMetadata;
     private readonly TrackUploadService _trackUploads;
+    private readonly UserSettingsService _userSettings;
     private readonly IWebHostEnvironment _env;
     private readonly ILogger<StudioController> _logger;
     private readonly long _maxAudioBytes;
@@ -31,6 +32,7 @@ public class StudioController : Controller
         DedicationService dedications,
         TrackMetadataService trackMetadata,
         TrackUploadService trackUploads,
+        UserSettingsService userSettings,
         IWebHostEnvironment env,
         IConfiguration configuration,
         ILogger<StudioController> logger)
@@ -40,6 +42,7 @@ public class StudioController : Controller
         _dedications = dedications;
         _trackMetadata = trackMetadata;
         _trackUploads = trackUploads;
+        _userSettings = userSettings;
         _env = env;
         _logger = logger;
         _maxAudioBytes = configuration.GetValue<long?>("Uploads:MaxBytes") ?? 30 * 1024 * 1024;
@@ -188,6 +191,14 @@ public class StudioController : Controller
             Visibility = status == ArtistStatus.Pending ? TrackVisibility.Draft : TrackVisibility.Public
         };
         await PrepareUploadFormAsync(model);
+        var ownerId = _userManager.GetUserId(User)!;
+        var settings = await _userSettings.GetAllAsync(ownerId);
+        model.IsExplicit = settings["expnew"] == "1";
+        var defaultGenreIndex = int.Parse(settings["dgen"]);
+        var defaultGenre = SettingsCatalog.Find("dgen")!.Options[defaultGenreIndex];
+        var matchingGenre = model.AvailableGenres.FirstOrDefault(genre =>
+            genre.Name.Equals(defaultGenre, StringComparison.OrdinalIgnoreCase));
+        if (matchingGenre != null) model.GenreIds = [matchingGenre.Id];
         return View(model);
     }
 

@@ -36,7 +36,12 @@ public class ArtistsController : Controller
         var artist = await _context.Users.AsNoTracking()
             .Where(u => u.Id == id && u.ArtistProfile != null
                 && u.ArtistProfile.Status == ArtistStatus.Approved)
-            .Select(u => new { u.Id, Name = u.ArtistProfile!.StageName })
+            .Select(u => new
+            {
+                u.Id,
+                Name = u.ArtistProfile!.StageName,
+                HasProfilePhoto = u.ArtistProfile.ProfilePhotoPath != null
+            })
             .FirstOrDefaultAsync();
 
         if (artist == null) return NotFound();
@@ -69,6 +74,7 @@ public class ArtistsController : Controller
             Id = artist.Id,
             Name = artist.Name,
             College = profile?.College,
+            HasProfilePhoto = artist.HasProfilePhoto,
             IsMe = artist.Id == me,
             Profile = profile,
             Tracks = tracks,
@@ -87,7 +93,7 @@ public class ArtistsController : Controller
 
         var status = await _artistAccounts.GetStatusAsync(user.Id);
         if (status == ArtistStatus.Approved) return LocalRedirect("/studio");
-        if (status == ArtistStatus.Pending)
+        if (status is ArtistStatus.Pending or ArtistStatus.Deactivated)
             return RedirectToPage("/Account/ArtistPending", new { area = "Identity" });
         if (status != null) return Forbid();
 
@@ -111,7 +117,7 @@ public class ArtistsController : Controller
 
         var status = await _artistAccounts.GetStatusAsync(user.Id);
         if (status == ArtistStatus.Approved) return LocalRedirect("/studio");
-        if (status == ArtistStatus.Pending)
+        if (status is ArtistStatus.Pending or ArtistStatus.Deactivated)
             return RedirectToPage("/Account/ArtistPending", new { area = "Identity" });
         if (status != null) return Forbid();
 

@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130104520_ExpandUserCollegeDepartment";
+    public override string LastMigrationId => "20261130140030_AddArtistSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -36,8 +36,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 b.Property<string>("Bio")
-                    .HasMaxLength(300)
-                    .HasColumnType("nvarchar(300)");
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
 
                 b.Property<DateOnly?>("Birthdate")
                     .HasColumnType("date");
@@ -144,6 +144,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool>("IsVerified")
                     .HasColumnType("bit");
+
+                b.Property<string>("ProfilePhotoPath")
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
 
                 b.Property<string>("ReviewNote")
                     .HasMaxLength(300)

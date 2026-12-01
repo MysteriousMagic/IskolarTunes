@@ -61,6 +61,8 @@ public class SettingsController : Controller
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return NotFound();
+        if (await _userManager.IsInRoleAsync(user, RoleNames.Artist))
+            return LocalRedirect("/studio/settings");
 
         var logins = await _userManager.GetLoginsAsync(user);
         var vm = new SettingsViewModel
@@ -240,10 +242,14 @@ public class SettingsController : Controller
         }
 
         var ownedTrackMedia = await _db.Tracks
-    .AsNoTracking()
-    .Where(track => track.UploaderId == user.Id)
-    .Select(track => new { track.AudioFilePath, track.CoverImagePath })
-    .ToListAsync();
+            .AsNoTracking()
+            .Where(track => track.UploaderId == user.Id)
+            .Select(track => new { track.AudioFilePath, track.CoverImagePath })
+            .ToListAsync();
+        var artistPhotoPath = await _db.ArtistProfiles.AsNoTracking()
+            .Where(profile => profile.UserId == user.Id)
+            .Select(profile => profile.ProfilePhotoPath)
+            .SingleOrDefaultAsync();
 
         await using (var transaction = await _db.Database.BeginTransactionAsync())
         {
@@ -261,6 +267,10 @@ public class SettingsController : Controller
 
                 await _db.Tracks
                     .Where(track => track.UploaderId == user.Id)
+                    .ExecuteDeleteAsync();
+
+                await _db.Releases
+                    .Where(release => release.OwnerId == user.Id)
                     .ExecuteDeleteAsync();
 
                 var result = await _userManager.DeleteAsync(user);
@@ -284,6 +294,7 @@ public class SettingsController : Controller
             DeletePrivateUpload(track.AudioFilePath, "audio");
             DeletePrivateUpload(track.CoverImagePath, "covers");
         }
+        DeletePrivateUpload(artistPhotoPath, "profile-photos");
 
         await _signInManager.SignOutAsync();
         return Ok(new { ok = true, redirect = Url.Action("Index", "Home") });

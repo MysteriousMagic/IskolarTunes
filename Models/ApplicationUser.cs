@@ -16,7 +16,7 @@ public class ApplicationUser : IdentityUser
 
     public DateOnly? Birthdate { get; set; }
 
-    [StringLength(300)]
+    [StringLength(500)]
     public string? Bio { get; set; }
 
     [StringLength(80)]

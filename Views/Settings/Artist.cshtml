@@ -1,0 +1,239 @@
+@using IskolarTunes.Models
+@using IskolarTunes.Services
+@using IskolarTunes.ViewModels
+@using System.Security.Claims
+@model ArtistSettingsPageViewModel
+@{
+    ViewData["Title"] = "Artist settings";
+    ViewData["IsArtistSettings"] = true;
+    Layout = "_SettingsLayout";
+    var groups = new[]
+    {
+        (Id: "artist-profile", Title: "Artist profile", Keys: Array.Empty<string>()),
+        (Id: "uploads", Title: "Uploads", Keys: new[] { "dgen", "expnew" }),
+        (Id: "audience-privacy", Title: "Audience & privacy", Keys: new[] { "allowfollows", "allowded", "pubplays" }),
+        (Id: "notifications", Title: "Notifications", Keys: new[] { "nrel", "nded", "ngig", "nprod", "digest" }),
+        (Id: "security", Title: "Security", Keys: new[] { "alertlogin" }),
+        (Id: "display", Title: "Display", Keys: new[] { "theme", "spin", "dens", "txt", "showpnl", "rmot", "hic", "focus" }),
+        (Id: "advanced", Title: "Advanced", Keys: Array.Empty<string>()),
+        (Id: "about", Title: "About", Keys: Array.Empty<string>())
+    };
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var hasPhoto = !string.IsNullOrWhiteSpace(Model.Profile.ProfilePhotoPath);
+}
+@Html.AntiForgeryToken()
+
+<div class="st-shell" data-save-url="@Url.Action("Save", "Settings")"
+     data-password-url="@Url.Action("ChangePassword", "Settings")"
+     data-delete-url="@Url.Action("DeleteAccount", "Settings")">
+    <nav class="st-nav" aria-label="Artist settings sections">
+        @for (var index = 0; index < groups.Length; index++)
+        {
+            var group = groups[index];
+            <a href="#@group.Id" class="st-nav-item@(index == 0 ? " active" : "")" data-section="@group.Id">@group.Title</a>
+        }
+    </nav>
+
+    <div class="st-content">
+        <div class="st-empty" id="stEmpty" hidden>No settings match your search.</div>
+        @if (TempData["Success"] is string success)
+        {
+            <div class="alert alert-success" role="status">@success</div>
+        }
+        @if (TempData["Error"] is string error)
+        {
+            <div class="alert alert-danger" role="alert">@error</div>
+        }
+
+        @for (var index = 0; index < groups.Length; index++)
+        {
+            var group = groups[index];
+            var items = SettingsCatalog.All.Where(definition => group.Keys.Contains(definition.Key)).ToList();
+            <section class="st-section@(index == 0 ? " active" : "")" id="@group.Id" aria-labelledby="h-@group.Id">
+                <h2 class="st-h2" id="h-@group.Id">@group.Title</h2>
+                @if (group.Id == "artist-profile")
+                {
+                    <form asp-controller="ArtistSettings" asp-action="SaveProfile" method="post" enctype="multipart/form-data" class="it-as-profile-form">
+                        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+                        <div class="it-as-photo-row">
+                            <div class="it-as-photo" aria-label="Artist profile photo preview">
+                                @if (hasPhoto)
+                                {
+                                    <img id="itAsPhotoPreview" src="@Url.Action("ArtistPhoto", "Media", new { userId })" alt="Current artist profile photo" />
+                                }
+                                else
+                                {
+                                    <span id="itAsPhotoInitial" aria-hidden="true">@(string.IsNullOrWhiteSpace(Model.Profile.StageName) ? "?" : char.ToUpperInvariant(Model.Profile.StageName.Trim()[0]).ToString())</span>
+                                    <img id="itAsPhotoPreview" alt="Profile photo preview" hidden />
+                                }
+                            </div>
+                            <div class="it-as-photo-copy">
+                                <label asp-for="Profile.ProfilePhoto" class="st-row-title">Profile photo</label>
+                                <p class="st-row-desc">PNG, JPG or WebP; square, at least 400 × 400 pixels and no more than 2 MB.</p>
+                                <input asp-for="Profile.ProfilePhoto" type="file" accept="image/png,image/jpeg,image/webp" class="form-control" />
+                                @if (hasPhoto)
+                                {
+                                    <label class="it-as-link-public mt-2"><input asp-for="Profile.RemoveProfilePhoto" /> Remove current photo</label>
+                                }
+                                <span asp-validation-for="Profile.ProfilePhoto" class="text-danger"></span>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="Profile.StageName" class="form-label">Stage name</label>
+                            <input asp-for="Profile.StageName" class="form-control" maxlength="60" required />
+                            <span asp-validation-for="Profile.StageName" class="text-danger"></span>
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="Profile.College" class="form-label">College</label>
+                            <input asp-for="Profile.College" class="form-control" maxlength="100" />
+                            <span asp-validation-for="Profile.College" class="text-danger"></span>
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="Profile.Bio" class="form-label">Bio</label>
+                            <textarea asp-for="Profile.Bio" class="form-control" rows="4" maxlength="500" aria-describedby="itAsBioCount"></textarea>
+                            <div class="st-row-desc"><span id="itAsBioCount">@(Model.Profile.Bio?.Length ?? 0)</span>/500</div>
+                            <span asp-validation-for="Profile.Bio" class="text-danger"></span>
+                        </div>
+                        <div class="it-as-links-head">
+                            <div>
+                                <div class="st-row-title">Social links</div>
+                                <div class="st-row-desc">Add up to five links. Only public links appear on your artist page.</div>
+                            </div>
+                            <button type="button" class="it-pill it-pill-ghost" id="itAsAddLink">Add link</button>
+                        </div>
+                        <div id="itAsLinks">
+                            @for (var linkIndex = 0; linkIndex < Model.Profile.Links.Count; linkIndex++)
+                            {
+                                var link = Model.Profile.Links[linkIndex];
+                                <div class="it-as-link" data-as-link>
+                                    <div class="it-as-link-fields">
+                                        <label class="visually-hidden" for="artistLinkPlatform-@linkIndex">Platform</label>
+                                        <select asp-for="Profile.Links[linkIndex].Platform" class="form-select" id="artistLinkPlatform-@linkIndex" data-as-platform data-field="Platform">
+                                            @foreach (var platform in Enum.GetValues<SocialPlatform>())
+                                            {
+                                                <option value="@platform">@SocialLinkRules.DisplayName(platform)</option>
+                                            }
+                                        </select>
+                                        <label class="visually-hidden" for="artistLinkValue-@linkIndex">Link or handle</label>
+                                        <input asp-for="Profile.Links[linkIndex].Value" class="form-control" id="artistLinkValue-@linkIndex" maxlength="300" placeholder="https://example.com/your-profile" data-field="Value" />
+                                        <label class="it-as-link-public"><input type="checkbox" name="Profile.Links[@linkIndex].IsPublic" value="true" checked="@link.IsPublic" data-field="IsPublic" /> Public</label>
+                                        <button type="button" class="it-as-remove" aria-label="Remove link">Remove</button>
+                                    </div>
+                                    <div class="it-as-other-label" hidden>
+                                        <label asp-for="Profile.Links[linkIndex].Label" class="form-label">Custom label</label>
+                                        <input asp-for="Profile.Links[linkIndex].Label" class="form-control" maxlength="30" data-field="Label" />
+                                    </div>
+                                    <span asp-validation-for="Profile.Links[linkIndex].Value" class="text-danger"></span>
+                                    <span asp-validation-for="Profile.Links[linkIndex].Label" class="text-danger"></span>
+                                </div>
+                            }
+                        </div>
+                        <template id="itAsLinkTemplate">
+                            <div class="it-as-link" data-as-link>
+                                <div class="it-as-link-fields">
+                                    <label class="visually-hidden">Platform</label>
+                                    <select class="form-select" data-as-platform data-field="Platform">
+                                        @foreach (var platform in Enum.GetValues<SocialPlatform>())
+                                        {
+                                            <option value="@platform">@SocialLinkRules.DisplayName(platform)</option>
+                                        }
+                                    </select>
+                                    <label class="visually-hidden">Link or handle</label>
+                                    <input class="form-control" maxlength="300" placeholder="https://example.com/your-profile" data-field="Value" />
+                                    <label class="it-as-link-public"><input type="checkbox" data-field="IsPublic" /> Public</label>
+                                    <button type="button" class="it-as-remove" aria-label="Remove link">Remove</button>
+                                </div>
+                                <div class="it-as-other-label" hidden>
+                                    <label class="form-label">Custom label</label>
+                                    <input class="form-control" maxlength="30" data-field="Label" />
+                                </div>
+                            </div>
+                        </template>
+                        <span asp-validation-for="Profile.Links" class="text-danger"></span>
+                        <button type="submit" class="it-pill">Save artist profile</button>
+                    </form>
+                }
+                else if (group.Id == "security" && Model.Security != null)
+                {
+                    <partial name="_SecuritySection" model="Model.Security" />
+                }
+                else if (group.Id == "advanced")
+                {
+                    <div class="st-row" data-search="export download my data json tracks statistics">
+                        <div class="st-row-text"><div class="st-row-title">Export my data</div><div class="st-row-desc">Download your tracks, upload dates, and play statistics as JSON.</div></div>
+                        <div class="st-ctl"><a class="it-pill it-pill-ghost" asp-controller="Settings" asp-action="Export">Download</a></div>
+                    </div>
+                    <div class="st-row" data-search="reset settings defaults">
+                        <div class="st-row-text"><div class="st-row-title">Reset settings</div><div class="st-row-desc">Put every setting back to its default. Your profile and uploads are not changed.</div></div>
+                        <div class="st-ctl"><form asp-controller="Settings" asp-action="Reset" method="post" data-confirm="Reset all settings to their defaults?"><button type="submit" class="it-pill it-pill-ghost">Reset</button></form></div>
+                    </div>
+                    @if (Model.Status == ArtistStatus.Approved)
+                    {
+                        <div class="st-row" data-search="deactivate artist account pause hide profile tracks">
+                            <div class="st-row-text"><div class="st-row-title">Deactivate artist account</div><div class="st-row-desc">Hide your artist profile and public tracks. You can reactivate later by signing in.</div></div>
+                            <div class="st-ctl"><form asp-controller="ArtistSettings" asp-action="Deactivate" method="post" data-confirm="Deactivate your artist account? Your public profile and tracks will be hidden."><button type="submit" class="it-pill it-pill-ghost">Deactivate</button></form></div>
+                        </div>
+                    }
+                    else if (Model.Status == ArtistStatus.Deactivated)
+                    {
+                        <div class="st-row" data-search="reactivate artist account">
+                            <div class="st-row-text"><div class="st-row-title">Reactivate artist account</div><div class="st-row-desc">Restore your approved artist profile and public tracks.</div></div>
+                            <div class="st-ctl"><form asp-controller="ArtistSettings" asp-action="Reactivate" method="post"><button type="submit" class="it-pill">Reactivate</button></form></div>
+                        </div>
+                    }
+                    <div class="st-row st-col" data-search="delete account remove permanently">
+                        <div class="st-row-text"><div class="st-row-title">Delete account</div><div class="st-row-desc">Permanently delete your account, tracks, uploaded files and artist profile. This cannot be undone.</div></div>
+                        <div><button id="stDeleteToggle" type="button" class="it-pill st-pill-danger">Delete account</button></div>
+                        <div id="stDeleteBox" class="st-delete-box" hidden>
+                            <label class="st-row-desc" for="stDeleteConfirm">@(Model.Security?.HasPassword == true ? "Enter your password to confirm." : "Type your email address to confirm.")</label>
+                            <input id="stDeleteConfirm" type="@(Model.Security?.HasPassword == true ? "password" : "text")" class="st-in" autocomplete="off" />
+                            <div class="st-err" data-err="Delete"></div>
+                            <div><button id="stDeleteGo" type="button" class="it-pill st-pill-danger">Permanently delete</button></div>
+                        </div>
+                    </div>
+                }
+                else if (group.Id == "about")
+                {
+                    <div class="st-row" data-search="app name iskolartunes"><div class="st-row-text"><div class="st-row-title">IskolarTunes</div><div class="st-row-desc">A music app for PUP Manila students.</div></div></div>
+                    <div class="st-row" data-search="privacy policy"><div class="st-row-text"><div class="st-row-title">Privacy policy</div><div class="st-row-desc">How your information is handled.</div></div><div class="st-ctl"><a class="it-pill it-pill-ghost" asp-controller="Home" asp-action="Privacy">Read</a></div></div>
+                }
+
+                @foreach (var definition in items)
+                {
+                    var value = Model.Values.GetValueOrDefault(definition.Key, definition.Default);
+                    var isComingSoon = definition.Status == SettingStatus.ComingSoon;
+                    var searchText = (definition.Label + " " + definition.Description).ToLowerInvariant();
+                    var isOn = value == "1";
+                    <div class="st-row@(isComingSoon ? " soon" : "")" data-search="@searchText">
+                        <div class="st-row-text"><div class="st-row-title">@definition.Label@if (isComingSoon) { <span class="st-badge">Coming soon</span> }</div><div class="st-row-desc">@definition.Description</div></div>
+                        <div class="st-ctl">
+                            @if (definition.Kind == SettingKind.Toggle)
+                            {
+                                <button type="button" class="st-switch" role="switch" aria-checked="@(isOn ? "true" : "false")" aria-label="@definition.Label" data-key="@definition.Key" disabled="@isComingSoon"></button>
+                            }
+                            else if (definition.Kind == SettingKind.Choice)
+                            {
+                                <div class="st-chips" role="radiogroup" aria-label="@definition.Label" data-key="@definition.Key">
+                                    @for (var optionIndex = 0; optionIndex < definition.Options.Length; optionIndex++)
+                                    {
+                                        var selected = value == optionIndex.ToString();
+                                        <button type="button" class="st-chip@(selected ? " on" : "")" role="radio" aria-checked="@(selected ? "true" : "false")" data-value="@optionIndex" disabled="@isComingSoon">@definition.Options[optionIndex]</button>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <input type="range" class="st-range" min="@definition.Min" max="@definition.Max" value="@value" data-key="@definition.Key" data-unit="@definition.Unit" aria-label="@definition.Label" disabled="@isComingSoon" />
+                                <span class="st-val">@(value + definition.Unit)</span>
+                            }
+                        </div>
+                    </div>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/artist-settings.js" asp-append-version="true"></script>
+}

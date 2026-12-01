@@ -13,6 +13,9 @@ public class ArtistProfile
     [Required, StringLength(60)]
     public string StageName { get; set; } = string.Empty;
 
+    [StringLength(255)]
+    public string? ProfilePhotoPath { get; set; }
+
     public ArtistStatus Status { get; set; } = ArtistStatus.Pending;
 
     [StringLength(300)]
