@@ -1,0 +1,194 @@
+@model IskolarTunes.ViewModels.SearchResultsViewModel
+@{
+    ViewData["Title"] = $"Results for {Model.Query}";
+    var tabs = new[]
+    {
+        (Value: "all", Label: "All"),
+        (Value: "songs", Label: "Songs"),
+        (Value: "albums", Label: "Albums & releases"),
+        (Value: "artists", Label: "Artists"),
+        (Value: "playlists", Label: "Playlists"),
+        (Value: "genres", Label: "Genres")
+    };
+    var sortOptions = Model.Type == "genres"
+        ? new[] { (Value: "popular", Label: "Most used"), (Value: "title", Label: "A–Z") }
+        : new[]
+        {
+            (Value: "popular", Label: "Most played"),
+            (Value: "newest", Label: "Newest"),
+            (Value: "title", Label: "A–Z")
+        };
+}
+<link rel="stylesheet" href="~/css/likes.css" asp-append-version="true" />
+@Html.AntiForgeryToken()
+
+<section class="it-search-page" aria-labelledby="searchResultsTitle">
+    <div class="it-search-heading">
+        <div>
+            <h1 id="searchResultsTitle">Results for “@Model.Query”</h1>
+            <p>@Model.TotalCount results</p>
+        </div>
+    </div>
+
+    <div class="it-search-controls">
+        <nav class="it-search-filters" aria-label="Search result types">
+            @foreach (var tab in tabs)
+            {
+                <a class="it-search-filter@(Model.Type == tab.Value ? " active" : "")" aria-current="@(Model.Type == tab.Value ? "page" : null)"
+                   asp-controller="Search" asp-action="Index" asp-route-q="@Model.Query" asp-route-type="@tab.Value" asp-route-sort="@Model.Sort">@tab.Label</a>
+            }
+        </nav>
+        <form class="it-search-sort" method="get" asp-controller="Search" asp-action="Index">
+            <input type="hidden" name="q" value="@Model.Query" />
+            <input type="hidden" name="type" value="@Model.Type" />
+            <label for="itSearchSort">Sort results</label>
+            <select id="itSearchSort" name="sort">
+                @foreach (var option in sortOptions)
+                {
+                    <option value="@option.Value" selected="@(Model.Sort == option.Value)">@option.Label</option>
+                }
+            </select>
+            <button type="submit">Apply</button>
+        </form>
+    </div>
+
+    @if (Model.TotalCount == 0)
+    {
+        <section class="it-search-empty" role="status">
+            <h2>No results for “@Model.Query”</h2>
+            <p>Check your spelling, or try a title, artist, college, genre, or release type.</p>
+            <a class="it-pill" data-nav="true" asp-controller="Tracks" asp-action="Index">Browse catalogues</a>
+        </section>
+    }
+    else
+    {
+        @if (Model.Type == "all" && (Model.Songs.Count > 0 || Model.Artists.Count > 0 || Model.Releases.Count > 0))
+        {
+            <section class="it-search-top-match" aria-labelledby="topMatchTitle">
+                <h2 id="topMatchTitle">TOP MATCH</h2>
+                @if (Model.Songs.Count > 0)
+                {
+                    var match = Model.Songs[0];
+                    <div class="it-search-match">
+                        @if (match.HasCover)
+                        {
+                            <img class="it-search-match-cover" src="@Url.Action("Cover", "Media", new { id = match.Id })" alt="Cover art for @match.Title" />
+                        }
+                        else
+                        {
+                            <span class="it-search-match-cover it-search-cover-empty" aria-hidden="true"></span>
+                        }
+                        <div class="it-search-match-info">
+                            <span class="it-search-match-kind">Song</span>
+                            <strong>@match.Title</strong>
+                            <span>@match.ArtistName</span>
+                        </div>
+                        <button type="button" class="it-search-play" data-play="@match.Id" data-title="@match.Title" data-artist="@match.ArtistName" data-genre="@match.Genre" data-has-cover="@match.HasCover.ToString().ToLowerInvariant()">Play</button>
+                    </div>
+                }
+                else if (Model.Artists.Count > 0)
+                {
+                    var match = Model.Artists[0];
+                    <div class="it-search-match">
+                        <span class="it-search-match-kind">Artist</span>
+                        <strong>@match.StageName</strong>
+                        <span>@match.College</span>
+                        <a class="it-search-play" data-nav="true" asp-controller="Artists" asp-action="Details" asp-route-id="@match.UserId">Open</a>
+                    </div>
+                }
+                else
+                {
+                    var match = Model.Releases[0];
+                    <div class="it-search-match">
+                        <span class="it-search-match-kind">@match.Type</span>
+                        <strong>@match.Title</strong>
+                        <span>@match.ArtistName · @match.Year</span>
+                        <a class="it-search-play" data-nav="true" asp-controller="Artists" asp-action="Details" asp-route-id="@match.ArtistId">Open</a>
+                    </div>
+                }
+            </section>
+        }
+
+        @if (Model.Songs.Count > 0)
+        {
+            <section class="it-search-section" aria-labelledby="songsTitle">
+                <h2 id="songsTitle">Songs</h2>
+                @foreach (var song in Model.Songs)
+                {
+                    <partial name="~/Views/Shared/_TrackRow.cshtml" model="song" />
+                }
+            </section>
+        }
+
+        @if (Model.Releases.Count > 0)
+        {
+            <section class="it-search-section" aria-labelledby="releasesTitle">
+                <h2 id="releasesTitle">Albums &amp; releases</h2>
+                <div class="it-search-card-grid">
+                    @foreach (var release in Model.Releases)
+                    {
+                        <article class="it-search-card">
+                            <span class="it-search-result-meta">@release.Type · @release.Year</span>
+                            <h3>@release.Title</h3>
+                            <a data-nav="true" asp-controller="Artists" asp-action="Details" asp-route-id="@release.ArtistId">@release.ArtistName</a>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (Model.Artists.Count > 0)
+        {
+            <section class="it-search-section" aria-labelledby="artistsTitle">
+                <h2 id="artistsTitle">Artists</h2>
+                <div class="it-search-card-grid">
+                    @foreach (var artist in Model.Artists)
+                    {
+                        <article class="it-search-card">
+                            <span class="it-search-result-meta">Artist</span>
+                            <h3><a data-nav="true" asp-controller="Artists" asp-action="Details" asp-route-id="@artist.UserId">@artist.StageName</a></h3>
+                            @if (!string.IsNullOrWhiteSpace(artist.College))
+                            {
+                                <p>@artist.College</p>
+                            }
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (Model.Playlists.Count > 0)
+        {
+            <section class="it-search-section" aria-labelledby="playlistsTitle">
+                <h2 id="playlistsTitle">Playlists</h2>
+                <div class="it-search-card-grid">
+                    @foreach (var playlist in Model.Playlists)
+                    {
+                        <article class="it-search-card">
+                            <span class="it-search-result-meta">Playlist · @playlist.TrackCount songs</span>
+                            <h3><a data-nav="true" asp-controller="Playlists" asp-action="Details" asp-route-id="@playlist.Id">@playlist.Name</a></h3>
+                            <p>@playlist.CreatorName</p>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (Model.Genres.Count > 0)
+        {
+            <section class="it-search-section" aria-labelledby="genresTitle">
+                <h2 id="genresTitle">Genres</h2>
+                <div class="it-search-genre-list">
+                    @foreach (var genre in Model.Genres)
+                    {
+                        <a class="it-search-filter" data-nav="true" asp-controller="Search" asp-action="Index" asp-route-q="@genre.Name" asp-route-type="songs">@genre.Name</a>
+                    }
+                </div>
+            </section>
+        }
+    }
+</section>
+
+@section Scripts {
+    <script src="~/js/likes.js" asp-append-version="true"></script>
+}

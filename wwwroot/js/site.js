@@ -115,7 +115,8 @@
             content.replaceChildren.apply(content, Array.from(nextContent.childNodes));
             if (parsed.title) document.title = parsed.title;
             await loadPageScripts(parsed);
-            if (addHistory) window.history.pushState({ partial: true }, '', target.href);
+            if (addHistory === 'replace') window.history.replaceState({ partial: true }, '', target.href);
+            else if (addHistory) window.history.pushState({ partial: true }, '', target.href);
             updateNavigationState();
             window.initPage();
             if (target.hash) document.getElementById(decodeURIComponent(target.hash.slice(1)))?.scrollIntoView();
@@ -151,8 +152,14 @@
             options.body = new FormData(form);
             options.headers = { 'X-Partial': '1' };
         }
-        navigate(url.href, options, true, 0);
+        var historyMode = form.dataset.navReplace === 'true' ? 'replace' : true;
+        delete form.dataset.navReplace;
+        navigate(url.href, options, historyMode, 0);
     });
+
+    window.itNavigate = function (url, options, historyMode) {
+        navigate(url, options || { method: 'GET' }, historyMode === undefined ? true : historyMode, 0);
+    };
 
     window.addEventListener('popstate', function () { navigate(window.location.href, { method: 'GET' }, false, 0); });
     window.initPage = function () {

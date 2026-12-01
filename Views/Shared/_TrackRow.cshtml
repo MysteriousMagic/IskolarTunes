@@ -1,0 +1,20 @@
+@model IskolarTunes.ViewModels.SearchTrackResultViewModel
+<div class="it-search-track-row">
+    @if (Model.HasCover)
+    {
+        <img class="it-search-cover" src="@Url.Action("Cover", "Media", new { id = Model.Id })" alt="Cover art for @Model.Title" loading="lazy" />
+    }
+    else
+    {
+        <span class="it-search-cover it-search-cover-empty" aria-hidden="true"></span>
+    }
+    <div class="it-search-track-info">
+        <a class="it-search-result-title" data-nav="true" asp-controller="Tracks" asp-action="Details" asp-route-id="@Model.Id">@Model.Title</a>
+        <a class="it-search-result-meta" data-nav="true" asp-controller="Artists" asp-action="Details" asp-route-id="@Model.ArtistId">@Model.ArtistName</a>
+    </div>
+    <span class="it-search-result-meta it-search-genre">@Model.Genre</span>
+    <div class="tt">
+        <partial name="~/Views/Tracks/_LikeButton.cshtml" model="@(new IskolarTunes.ViewModels.LikeButtonViewModel { TrackId = Model.Id, Liked = Model.LikedByMe, Count = Model.LikeCount })" />
+    </div>
+    <button type="button" class="it-search-play" data-play="@Model.Id" data-title="@Model.Title" data-artist="@Model.ArtistName" data-genre="@Model.Genre" data-has-cover="@Model.HasCover.ToString().ToLowerInvariant()" aria-label="Play @Model.Title by @Model.ArtistName">Play</button>
+</div>

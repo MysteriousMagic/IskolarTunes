@@ -33,6 +33,7 @@ public class MediaController : Controller
         return ServeFile(fileName, "audio");
     }
 
+    [AllowAnonymous]
     [HttpGet("media/cover/{id:int}")]
     public async Task<IActionResult> Cover(int id)
     {

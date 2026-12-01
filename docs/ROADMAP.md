@@ -330,8 +330,9 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 #### `feature/search-results`
 **Goal:** the results page for the header search. **FSD:** SCR-04 (FS-SRCH-01 to FS-SRCH-06), US-035 to US-039. **Guide:** PG-05.
 - Route `GET /search?q=&type=all|songs|albums|artists|playlists|genres`. Change the header search form to point here. Keep `/tracks?search=` working (redirect). Typing updates results (debounce 250 ms); clearing the box returns to Discover.
+- Search history: when the header search receives focus, show the three most recent distinct queries and a fourth "See all history" link to `/search/history`. Store history in this browser only. Selecting a history item searches for that query; every item on the history page is a clickable link to its results.
 - Matching is case-insensitive. Use `EF.Functions.Like` and **escape `%` and `_`**. Songs: title, artist, college, genre, release type (public only, by plays, max 50). Artists: stage name, college (approved only). Releases and playlists: name and creator (public playlists only). Genres: name.
-- Header "Results for “query”" with "n results". Chips: "All", "Songs", "Albums & releases", "Artists", "Playlists", "Genres". On All, a **"TOP MATCH"** card: first song (button "Play"), else artist ("Open"), else release.
+- Header "Results for “query”" with "n results". Chips: "All", "Songs", "Albums & releases", "Artists", "Playlists", "Genres". Add a sort filter with "Most played", "Newest" and "A–Z" options that sorts each result section. On All, a **"TOP MATCH"** card: first song (button "Play"), else artist ("Open"), else release.
 - Sections hide when empty or filtered out. Song rows reuse the shared `_TrackRow` partial. No results: "No results for “query”", "Check your spelling, or try a title, artist, college, genre, or release type." and a "Browse catalogues" pill.
 
 #### `feature/collections`

@@ -150,23 +150,18 @@ public class TracksController : Controller
         return NoContent();
     }
 
-    // READ (list + search)
+    // READ (list + legacy search redirect)
     public async Task<IActionResult> Index(string? search)
     {
+        if (!string.IsNullOrWhiteSpace(search))
+            return RedirectToAction("Index", "Search", new { q = search.Trim() });
+
         var query = _context.Tracks
             .PublicTracks()
             .Include(t => t.Uploader!)
                 .ThenInclude(u => u.ArtistProfile)
             .Include(t => t.Likes)
             .AsQueryable();
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query = query.Where(t =>
-                t.Title.Contains(search) ||
-                (t.Genre != null && t.Genre.Contains(search)) ||
-                t.Uploader!.ArtistProfile!.StageName.Contains(search));
-        }
 
         ViewData["Search"] = search;
         ViewData["UserId"] = _userManager.GetUserId(User);
