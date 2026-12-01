@@ -211,7 +211,8 @@
 }
 
 .it-library-card h2 a:hover,
-.it-library-actions a:hover {
+.it-library-actions a:hover,
+.it-library-actions button:hover {
     color: var(--it-ac);
 }
 
@@ -230,8 +231,18 @@
     margin-left: auto;
 }
 
-.it-library-actions a {
+.it-library-actions a,
+.it-library-actions button {
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: var(--it-tx);
+    font: inherit;
+    text-decoration: underline;
+}
+
+.it-library-actions form {
+    margin: 0;
 }
 
 .it-library-liked {
@@ -250,16 +261,32 @@
 
 .it-library-liked-row {
     display: flex;
+    width: 100%;
     align-items: center;
     gap: 12px;
     padding: 8px;
+    border: 0;
     border-radius: 12px;
+    background: transparent;
     color: var(--it-tx);
-    text-decoration: none;
+    font: inherit;
+    text-align: left;
 }
 
 .it-library-liked-row:hover {
     background: var(--it-hl);
+}
+
+.it-library-liked-row > span:nth-child(2) {
+    min-width: 0;
+    flex: 1;
+}
+
+.it-library-liked-row strong,
+.it-library-liked-row small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .it-library-track-art {
@@ -279,6 +306,87 @@
 
 .it-library-liked-row small {
     color: var(--it-mu);
+}
+
+.it-library-folder-add,
+.it-library-folder-contents {
+    margin-top: 18px;
+    padding: clamp(16px, 3vw, 24px);
+    border: 1px solid var(--it-ln);
+    border-radius: 18px;
+    background: var(--it-sf);
+}
+
+.it-library-folder-add h2,
+.it-library-folder-contents h2 {
+    margin: 0 0 14px;
+    font-size: 20px;
+}
+
+.it-library-folder-add form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px 12px;
+}
+
+.it-library-folder-add label {
+    grid-column: 1 / -1;
+    margin-bottom: -4px;
+    font-weight: 600;
+}
+
+.it-library-folder-add select {
+    min-width: 0;
+    min-height: 44px;
+    border-color: var(--it-ln);
+    border-radius: 10px;
+    background: var(--it-bg);
+    color: var(--it-tx);
+}
+
+.it-library-folder-contents h2 span {
+    color: var(--it-mu);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.it-library-folder-contents .it-library-items {
+    margin-top: 12px;
+}
+
+.it-library-folder-contents .it-library-card {
+    align-items: center;
+}
+
+.it-library-folder-contents .it-library-card h3 {
+    margin: 0;
+    overflow-wrap: break-word;
+    font-size: 17px;
+}
+
+.it-library-folder-contents .it-library-card h3 a,
+.it-library-item-link {
+    color: var(--it-tx);
+    text-decoration: none;
+}
+
+.it-library-item-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+}
+
+.it-library-folder-contents .it-library-card h3 a:hover,
+.it-library-item-link:hover {
+    color: var(--it-ac);
+}
+
+.it-library-folder-contents .it-library-actions {
+    flex: 0 0 auto;
 }
 
 .it-library-dialog {
@@ -305,19 +413,18 @@
     font-weight: 600;
 }
 
-.it-library-dialog-actions {
-    justify-content: flex-end;
-    margin-top: 20px;
-}
-
-.it-library-filter:focus-visible,
+.it-library-folder-add select:focus-visible,
+.it-library-item-link:focus-visible,
 .it-library-create:focus-visible,
 .it-library-search-button:focus-visible,
 .it-library-cancel:focus-visible,
 .it-library-dialog input:focus-visible,
 .it-library-select select:focus-visible,
 .it-library-actions a:focus-visible,
+.it-library-actions button:focus-visible,
+.it-library-filter:focus-visible,
 .it-library-card h2 a:focus-visible,
+.it-library-folder-contents .it-library-card h3 a:focus-visible,
 .it-library-liked-row:focus-visible {
     outline: 2px solid var(--it-ac);
     outline-offset: 3px;
@@ -353,5 +460,14 @@
     .it-library-actions {
         width: 100%;
         margin-left: 76px;
+    }
+
+    .it-library-folder-add form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .it-library-folder-add label {
+        grid-column: auto;
+        margin-bottom: 0;
     }
 }

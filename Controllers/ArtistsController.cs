@@ -39,7 +39,8 @@ public class ArtistsController : Controller
             .Select(u => new
             {
                 u.Id,
-                Name = u.ArtistProfile!.StageName,
+                ProfileId = u.ArtistProfile!.Id,
+                Name = u.ArtistProfile.StageName,
                 HasProfilePhoto = u.ArtistProfile.ProfilePhotoPath != null
             })
             .FirstOrDefaultAsync();
@@ -47,6 +48,8 @@ public class ArtistsController : Controller
         if (artist == null) return NotFound();
 
         var me = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var isSavedInLibrary = me.Length > 0 && await _context.LibrarySavedArtists
+            .AnyAsync(item => item.UserId == me && item.ArtistProfileId == artist.ProfileId);
         var profile = await _profiles.GetPublicAsync(id, me);
 
         var tracks = await _context.Tracks.AsNoTracking().PublicTracks()
@@ -76,6 +79,8 @@ public class ArtistsController : Controller
             College = profile?.College,
             HasProfilePhoto = artist.HasProfilePhoto,
             IsMe = artist.Id == me,
+            ArtistProfileId = artist.ProfileId,
+            IsSavedInLibrary = isSavedInLibrary,
             Profile = profile,
             Tracks = tracks,
             TotalPlays = tracks.Sum(t => t.PlayCount),

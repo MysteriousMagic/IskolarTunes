@@ -39,6 +39,7 @@ public sealed class LibraryService
         if (search.Length > MaxQueryLength) search = search[..MaxQueryLength];
         var pattern = search.Length == 0 ? null : ToLikePattern(search);
         var includePlaylists = selectedFilter is "all" or "playlists";
+        var includeReleases = selectedFilter is "all" or "albums" or "singles" or "extended-plays" or "mixtapes";
         var items = new List<LibraryItemViewModel>();
         var likedTracks = new List<LikedTrackViewModel>();
 
@@ -52,8 +53,8 @@ public sealed class LibraryService
                     || EF.Functions.Like(playlist.Owner!.FullName, pattern, "\\"));
             }
 
-            var playlists = ApplyPlaylistSort(playlistsQuery, selectedSort);
-            items.AddRange(await playlists.Take(MaxItems).Select(playlist => new LibraryItemViewModel
+            var orderedPlaylists = ApplyPlaylistSort(playlistsQuery, selectedSort, userId);
+            items.AddRange(await orderedPlaylists.Take(MaxItems).Select(playlist => new LibraryItemViewModel
             {
                 Id = playlist.Id,
                 Kind = LibraryItemKind.Playlist,
@@ -63,7 +64,9 @@ public sealed class LibraryService
                     && link.Track.Visibility == TrackVisibility.Public
                     && link.Track.Uploader!.ArtistProfile != null
                     && link.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved),
-                AddedAt = playlist.CreatedAt
+                AddedAt = playlist.CreatedAt,
+                ActivityAt = playlist.PlaylistTracks.SelectMany(link => link.Track!.Plays
+                    .Where(play => play.UserId == userId).Select(play => (DateTime?)play.PlayedAt)).Max() ?? playlist.CreatedAt
             }).ToListAsync());
 
             var foldersQuery = _db.Folders.AsNoTracking().Where(folder => folder.OwnerId == userId);
@@ -74,22 +77,22 @@ public sealed class LibraryService
                     || EF.Functions.Like(folder.Owner!.FullName, pattern, "\\"));
             }
 
-            var folders = ApplyFolderSort(foldersQuery, selectedSort);
-            items.AddRange(await folders.Take(MaxItems).Select(folder => new LibraryItemViewModel
+            var orderedFolders = ApplyFolderSort(foldersQuery, selectedSort);
+            items.AddRange(await orderedFolders.Take(MaxItems).Select(folder => new LibraryItemViewModel
             {
                 Id = folder.Id,
                 Kind = LibraryItemKind.Folder,
                 Name = folder.Name,
                 Creator = folder.Owner!.FullName,
-                Count = 0,
-                AddedAt = folder.CreatedAt
+                Count = folder.Items.Count + folder.Playlists.Count,
+                AddedAt = folder.CreatedAt,
+                ActivityAt = folder.Items.Select(item => (DateTime?)item.AddedAt).Max() ?? folder.CreatedAt
             }).ToListAsync());
 
             var userName = await _db.Users.AsNoTracking()
                 .Where(user => user.Id == userId)
                 .Select(user => user.FullName)
                 .FirstOrDefaultAsync() ?? "You";
-
             if (search.Length == 0
                 || "Liked songs".Contains(search, StringComparison.OrdinalIgnoreCase)
                 || userName.Contains(search, StringComparison.OrdinalIgnoreCase))
@@ -103,7 +106,8 @@ public sealed class LibraryService
                     Name = "Liked songs",
                     Creator = userName,
                     Count = likedCount,
-                    AddedAt = latestLike ?? DateTime.MinValue
+                    AddedAt = latestLike ?? DateTime.MinValue,
+                    ActivityAt = latestLike ?? DateTime.MinValue
                 });
 
                 if (search.Length == 0)
@@ -119,8 +123,95 @@ public sealed class LibraryService
                             HasCover = like.Track.CoverImagePath != null
                         })
                         .ToListAsync();
+                    var queueIds = likedTracks.Select(track => track.Id).ToArray();
+                    foreach (var track in likedTracks) track.QueueTrackIds = queueIds;
                 }
             }
+        }
+
+        if (includeReleases)
+        {
+            var savedReleases = _db.LibrarySavedReleases.AsNoTracking()
+                .Where(item => item.UserId == userId
+                    && item.Release != null
+                    && item.Release.Tracks.Any(track => track.Visibility == TrackVisibility.Public
+                        && track.Uploader != null && track.Uploader.ArtistProfile != null
+                        && track.Uploader.ArtistProfile.Status == ArtistStatus.Approved));
+            if (selectedFilter != "all")
+            {
+                var releaseType = selectedFilter switch
+                {
+                    "albums" => ReleaseType.Album,
+                    "singles" => ReleaseType.Single,
+                    "extended-plays" => ReleaseType.EP,
+                    _ => ReleaseType.Mixtape
+                };
+                savedReleases = savedReleases.Where(item => item.Release!.ReleaseType == releaseType);
+            }
+            if (pattern is not null)
+                savedReleases = savedReleases.Where(item => EF.Functions.Like(item.Release!.Title, pattern, "\\")
+                    || EF.Functions.Like(item.Release.Owner!.ArtistProfile!.StageName, pattern, "\\"));
+
+            savedReleases = selectedSort switch
+            {
+                "alphabetical" => savedReleases.OrderBy(item => item.Release!.Title),
+                "creator" => savedReleases.OrderBy(item => item.Release!.Owner!.ArtistProfile!.StageName).ThenBy(item => item.Release!.Title),
+                "release-date" => savedReleases.OrderByDescending(item => item.Release!.Year).ThenBy(item => item.Release!.Title),
+                "recents" => savedReleases.OrderByDescending(item => item.Release!.Tracks.SelectMany(track => track.Plays
+                    .Where(play => play.UserId == userId).Select(play => (DateTime?)play.PlayedAt)).Max() ?? item.SavedAt),
+                _ => savedReleases.OrderByDescending(item => item.SavedAt)
+            };
+            items.AddRange(await savedReleases.Take(MaxItems).Select(item => new LibraryItemViewModel
+            {
+                Id = item.ReleaseId,
+                Kind = item.Release!.ReleaseType == ReleaseType.Album ? LibraryItemKind.Album
+                    : item.Release.ReleaseType == ReleaseType.Single ? LibraryItemKind.Single
+                    : item.Release.ReleaseType == ReleaseType.EP ? LibraryItemKind.ExtendedPlay : LibraryItemKind.Mixtape,
+                Name = item.Release.Title,
+                Creator = item.Release.Owner!.ArtistProfile!.StageName,
+                Count = item.Release.Tracks.Count(track => track.Visibility == TrackVisibility.Public
+                    && track.Uploader != null && track.Uploader.ArtistProfile != null
+                    && track.Uploader.ArtistProfile.Status == ArtistStatus.Approved),
+                AddedAt = item.SavedAt,
+                ActivityAt = item.Release.Tracks.SelectMany(track => track.Plays
+                    .Where(play => play.UserId == userId).Select(play => (DateTime?)play.PlayedAt)).Max() ?? item.SavedAt,
+                ReleaseYear = item.Release.Year
+            }).ToListAsync());
+        }
+
+        if (selectedFilter is "all" or "artists")
+        {
+            var savedArtists = _db.LibrarySavedArtists.AsNoTracking()
+                .Where(item => item.UserId == userId && item.ArtistProfile != null
+                    && item.ArtistProfile.Status == ArtistStatus.Approved);
+            if (pattern is not null)
+                savedArtists = savedArtists.Where(item => EF.Functions.Like(item.ArtistProfile!.StageName, pattern, "\\")
+                    || (item.ArtistProfile!.User.College != null && EF.Functions.Like(item.ArtistProfile.User.College, pattern, "\\")));
+            savedArtists = selectedSort switch
+            {
+                "alphabetical" or "creator" => savedArtists.OrderBy(item => item.ArtistProfile!.StageName),
+                "recents" => savedArtists.OrderByDescending(item => _db.Tracks
+                    .Where(track => track.UploaderId == item.ArtistProfile!.UserId)
+                    .SelectMany(track => track.Plays.Where(play => play.UserId == userId).Select(play => (DateTime?)play.PlayedAt))
+                    .Max() ?? item.SavedAt),
+                _ => savedArtists.OrderByDescending(item => item.SavedAt)
+            };
+
+            items.AddRange(await savedArtists.Take(MaxItems).Select(item => new LibraryItemViewModel
+            {
+                Id = item.ArtistProfileId,
+                Kind = LibraryItemKind.Artist,
+                Name = item.ArtistProfile!.StageName,
+                Creator = item.ArtistProfile.User.College ?? string.Empty,
+                ArtistUserId = item.ArtistProfile.UserId,
+                Count = _db.Tracks.Count(track => track.UploaderId == item.ArtistProfile!.UserId
+                    && track.Visibility == TrackVisibility.Public
+                    && track.Uploader!.ArtistProfile!.Status == ArtistStatus.Approved),
+                AddedAt = item.SavedAt,
+                ActivityAt = _db.Tracks.Where(track => track.UploaderId == item.ArtistProfile!.UserId)
+                    .SelectMany(track => track.Plays.Where(play => play.UserId == userId)
+                        .Select(play => (DateTime?)play.PlayedAt)).Max() ?? item.SavedAt
+            }).ToListAsync());
         }
 
         items.Sort((left, right) => CompareItems(left, right, selectedSort));
@@ -168,6 +259,197 @@ public sealed class LibraryService
         return new LibraryCreateResult(true, "Folder created.");
     }
 
+    public async Task<LibraryFolderViewModel?> GetFolderAsync(string userId, int folderId)
+    {
+        var folder = await _db.Folders.AsNoTracking()
+            .Where(item => item.Id == folderId && item.OwnerId == userId)
+            .Select(item => new { item.Id, item.Name })
+            .SingleOrDefaultAsync();
+        if (folder is null) return null;
+
+        var items = await _db.FolderItems.AsNoTracking()
+            .Where(item => item.FolderId == folderId
+                && (item.TrackId != null && item.Track != null && item.Track.Visibility == TrackVisibility.Public
+                    && item.Track.Uploader != null && item.Track.Uploader.ArtistProfile != null
+                    && item.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved
+                    || item.PlaylistId != null && item.Playlist != null && item.Playlist.OwnerId == userId
+                    || item.ReleaseId != null && item.Release != null && item.Release.Tracks.Any(track => track.Visibility == TrackVisibility.Public
+                        && track.Uploader != null && track.Uploader.ArtistProfile != null
+                        && track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)))
+            .OrderBy(item => item.AddedAt)
+            .Take(MaxItems)
+            .Select(item => new LibraryFolderEntryViewModel
+            {
+                Id = item.Id,
+                Kind = item.TrackId != null ? "Track" : item.PlaylistId != null ? "Playlist" : "Release",
+                Name = item.TrackId != null ? item.Track!.Title : item.PlaylistId != null ? item.Playlist!.Name : item.Release!.Title,
+                Creator = item.TrackId != null ? item.Track!.Uploader!.ArtistProfile!.StageName
+                    : item.PlaylistId != null ? item.Playlist!.Owner!.FullName : item.Release!.Owner!.ArtistProfile!.StageName,
+                TrackId = item.TrackId,
+                PlaylistId = item.PlaylistId,
+                ReleaseId = item.ReleaseId,
+                ArtistName = item.TrackId != null ? item.Track!.Uploader!.ArtistProfile!.StageName : null,
+                Genre = item.TrackId != null ? item.Track!.Genre : null,
+                HasCover = item.TrackId != null && item.Track!.CoverImagePath != null
+            }).ToListAsync();
+        var trackQueueIds = items.Where(item => item.TrackId.HasValue)
+            .Select(item => item.TrackId!.Value)
+            .ToArray();
+        foreach (var item in items.Where(item => item.TrackId.HasValue))
+            item.QueueTrackIds = trackQueueIds;
+
+        var options = new List<LibraryFolderEntryOption>();
+        options.AddRange(await PublicTracks()
+            .Where(track => ! _db.FolderItems.Any(item => item.FolderId == folderId && item.TrackId == track.Id))
+            .OrderBy(track => track.Title).Take(MaxItems)
+            .Select(track => new LibraryFolderEntryOption
+            {
+                Value = "track:" + track.Id,
+                Label = "Track · " + track.Title + " — " + track.Uploader!.ArtistProfile!.StageName
+            }).ToListAsync());
+        options.AddRange(await _db.Playlists.AsNoTracking()
+            .Where(playlist => playlist.OwnerId == userId
+                && !_db.FolderItems.Any(item => item.FolderId == folderId && item.PlaylistId == playlist.Id))
+            .OrderBy(playlist => playlist.Name).Take(MaxItems)
+            .Select(playlist => new LibraryFolderEntryOption
+            {
+                Value = "playlist:" + playlist.Id,
+                Label = "Playlist · " + playlist.Name
+            }).ToListAsync());
+        options.AddRange(await _db.Releases.AsNoTracking()
+            .Where(release => release.Tracks.Any(track => track.Visibility == TrackVisibility.Public
+                && track.Uploader != null && track.Uploader.ArtistProfile != null
+                && track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)
+                && !_db.FolderItems.Any(item => item.FolderId == folderId && item.ReleaseId == release.Id))
+            .OrderBy(release => release.Title).Take(MaxItems)
+            .Select(release => new LibraryFolderEntryOption
+            {
+                Value = "release:" + release.Id,
+                Label = release.ReleaseType + " · " + release.Title
+            }).ToListAsync());
+
+        return new LibraryFolderViewModel { Id = folder.Id, Name = folder.Name, Items = items, Options = options };
+    }
+
+    public async Task<LibraryCreateResult> AddFolderItemAsync(string userId, int folderId, string? itemKey)
+    {
+        if (!await _db.Folders.AnyAsync(folder => folder.Id == folderId && folder.OwnerId == userId))
+            return new LibraryCreateResult(false, "Folder not found.");
+
+        var parts = itemKey?.Split(':', 2, StringSplitOptions.TrimEntries);
+        if (parts is not { Length: 2 } || !int.TryParse(parts[1], out var itemId) || itemId <= 0)
+            return new LibraryCreateResult(false, "Choose an item to add.");
+
+        var entry = new FolderItem { FolderId = folderId };
+        switch (parts[0])
+        {
+            case "track":
+                if (!await PublicTracks().AnyAsync(track => track.Id == itemId))
+                    return new LibraryCreateResult(false, "That item is not available to add.");
+                entry.TrackId = itemId;
+                break;
+            case "playlist":
+                if (!await _db.Playlists.AnyAsync(playlist => playlist.Id == itemId && playlist.OwnerId == userId))
+                    return new LibraryCreateResult(false, "That item is not available to add.");
+                entry.PlaylistId = itemId;
+                break;
+            case "release":
+                if (!await _db.Releases.AnyAsync(release => release.Id == itemId && release.Tracks.Any(track => track.Visibility == TrackVisibility.Public
+                    && track.Uploader != null && track.Uploader.ArtistProfile != null
+                    && track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)))
+                    return new LibraryCreateResult(false, "That item is not available to add.");
+                entry.ReleaseId = itemId;
+                break;
+            default:
+                return new LibraryCreateResult(false, "That item is not available to add.");
+        }
+
+        if (await _db.FolderItems.AnyAsync(item => item.FolderId == folderId
+            && (entry.TrackId != null && item.TrackId == entry.TrackId
+                || entry.PlaylistId != null && item.PlaylistId == entry.PlaylistId
+                || entry.ReleaseId != null && item.ReleaseId == entry.ReleaseId)))
+            return new LibraryCreateResult(false, "That item is already in this folder.");
+
+        _db.FolderItems.Add(entry);
+        await _db.SaveChangesAsync();
+        return new LibraryCreateResult(true, "Added to folder.");
+    }
+
+    public async Task<LibraryCreateResult> RemoveFolderItemAsync(string userId, int folderId, int itemId)
+    {
+        var item = await _db.FolderItems
+            .SingleOrDefaultAsync(entry => entry.Id == itemId && entry.FolderId == folderId && entry.Folder!.OwnerId == userId);
+        if (item is null) return new LibraryCreateResult(false, "Folder item not found.");
+        _db.FolderItems.Remove(item);
+        await _db.SaveChangesAsync();
+        return new LibraryCreateResult(true, "Removed from folder.");
+    }
+
+    public async Task<LibraryCreateResult> DeleteFolderAsync(string userId, int folderId)
+    {
+        var folder = await _db.Folders
+            .SingleOrDefaultAsync(item => item.Id == folderId && item.OwnerId == userId);
+        if (folder is null)
+            return new LibraryCreateResult(false, "Folder not found.");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        await _db.Playlists
+            .Where(playlist => playlist.FolderId == folderId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(playlist => playlist.FolderId, (int?)null));
+        await _db.FolderItems.Where(item => item.FolderId == folderId).ExecuteDeleteAsync();
+        _db.Folders.Remove(folder);
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return new LibraryCreateResult(true, "Folder deleted. Playlists remain in your library.");
+    }
+
+    public async Task<LibraryCreateResult> SaveReleaseAsync(string userId, int releaseId, bool save)
+    {
+        var entry = await _db.LibrarySavedReleases.FindAsync(userId, releaseId);
+        if (save)
+        {
+            if (!await _db.Releases.AnyAsync(release => release.Id == releaseId
+                && (release.ReleaseType == ReleaseType.Album || release.ReleaseType == ReleaseType.Single
+                    || release.ReleaseType == ReleaseType.EP || release.ReleaseType == ReleaseType.Mixtape)
+                && release.Tracks.Any(track => track.Visibility == TrackVisibility.Public
+                    && track.Uploader != null && track.Uploader.ArtistProfile != null
+                    && track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)))
+                return new LibraryCreateResult(false, "Release not found.");
+            if (entry is null) _db.LibrarySavedReleases.Add(new LibrarySavedRelease { UserId = userId, ReleaseId = releaseId });
+        }
+        else if (entry is not null)
+        {
+            _db.LibrarySavedReleases.Remove(entry);
+        }
+
+        await _db.SaveChangesAsync();
+        return new LibraryCreateResult(true, save ? "Saved to your library." : "Removed from your library.");
+    }
+
+    public async Task<LibraryCreateResult> SaveArtistAsync(string userId, int artistProfileId, bool save)
+    {
+        var entry = await _db.LibrarySavedArtists.FindAsync(userId, artistProfileId);
+        if (save)
+        {
+            if (!await _db.ArtistProfiles.AnyAsync(profile => profile.Id == artistProfileId && profile.Status == ArtistStatus.Approved))
+                return new LibraryCreateResult(false, "Artist not found.");
+            if (entry is null) _db.LibrarySavedArtists.Add(new LibrarySavedArtist { UserId = userId, ArtistProfileId = artistProfileId });
+        }
+        else if (entry is not null)
+        {
+            _db.LibrarySavedArtists.Remove(entry);
+        }
+
+        await _db.SaveChangesAsync();
+        return new LibraryCreateResult(true, save ? "Artist saved to your library." : "Artist removed from your library.");
+    }
+
+    public Task<bool> IsArtistSavedAsync(string userId, int artistProfileId) => _db.LibrarySavedArtists
+        .AnyAsync(item => item.UserId == userId && item.ArtistProfileId == artistProfileId);
+
+    private IQueryable<Track> PublicTracks() => _db.Tracks.AsNoTracking().PublicTracks();
+
     private IQueryable<TrackLike> PublicLikes(string userId) => _db.TrackLikes.AsNoTracking()
         .Where(like => like.UserId == userId
             && like.Track != null
@@ -175,15 +457,21 @@ public sealed class LibraryService
             && like.Track.Uploader!.ArtistProfile != null
             && like.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved);
 
-    private static IQueryable<Playlist> ApplyPlaylistSort(IQueryable<Playlist> query, string sort) => sort switch
+    private static IQueryable<Playlist> ApplyPlaylistSort(IQueryable<Playlist> query, string sort, string userId) => sort switch
     {
-        "alphabetical" or "creator" => query.OrderBy(playlist => playlist.Name),
+        "alphabetical" => query.OrderBy(playlist => playlist.Name),
+        "creator" => query.OrderBy(playlist => playlist.Owner!.FullName).ThenBy(playlist => playlist.Name),
+        "recents" => query.OrderByDescending(playlist => playlist.PlaylistTracks
+            .SelectMany(link => link.Track!.Plays.Where(play => play.UserId == userId)
+                .Select(play => (DateTime?)play.PlayedAt)).Max() ?? playlist.CreatedAt),
         _ => query.OrderByDescending(playlist => playlist.CreatedAt)
     };
 
     private static IQueryable<Folder> ApplyFolderSort(IQueryable<Folder> query, string sort) => sort switch
     {
-        "alphabetical" or "creator" => query.OrderBy(folder => folder.Name),
+        "alphabetical" => query.OrderBy(folder => folder.Name),
+        "creator" => query.OrderBy(folder => folder.Owner!.FullName).ThenBy(folder => folder.Name),
+        "recents" => query.OrderByDescending(folder => folder.Items.Select(item => (DateTime?)item.AddedAt).Max() ?? folder.CreatedAt),
         _ => query.OrderByDescending(folder => folder.CreatedAt)
     };
 
@@ -194,6 +482,7 @@ public sealed class LibraryService
             "alphabetical" => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name),
             "creator" => StringComparer.OrdinalIgnoreCase.Compare(left.Creator, right.Creator),
             "release-date" => (right.ReleaseYear ?? 0).CompareTo(left.ReleaseYear ?? 0),
+            "recents" => right.ActivityAt.CompareTo(left.ActivityAt),
             _ => right.AddedAt.CompareTo(left.AddedAt)
         };
 

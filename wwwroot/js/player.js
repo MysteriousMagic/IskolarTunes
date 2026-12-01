@@ -785,7 +785,16 @@
         if (!target || target.closest('.tt-like')) return;
 
         var playEl = target.closest('[data-play]');
-        if (playEl) { playById(parseInt(playEl.getAttribute('data-play'), 10), playEl); return; }
+        if (playEl) {
+            var trackId = parseInt(playEl.getAttribute('data-play'), 10);
+            var contextIds = playEl.getAttribute('data-context-ids');
+            if (contextIds) {
+                playContext(trackId, contextIds.split(','));
+            } else {
+                playById(trackId, playEl);
+            }
+            return;
+        }
 
         var tab = target.closest('[data-panel-tab]:not([data-action])');
         if (tab) { showPlayerPanel(tab.getAttribute('data-panel-tab')); return; }

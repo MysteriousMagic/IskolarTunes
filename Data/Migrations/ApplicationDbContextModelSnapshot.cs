@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201072943_AddLibraryFolders";
+    public override string LastMigrationId => "20261201124440_AddLibraryContents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -287,6 +287,55 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Folders");
             });
 
+        modelBuilder.Entity("IskolarTunes.Models.FolderItem", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("AddedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("FolderId")
+                    .HasColumnType("int");
+
+                b.Property<int?>("PlaylistId")
+                    .HasColumnType("int");
+
+                b.Property<int?>("ReleaseId")
+                    .HasColumnType("int");
+
+                b.Property<int?>("TrackId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PlaylistId");
+
+                b.HasIndex("ReleaseId");
+
+                b.HasIndex("TrackId");
+
+                b.HasIndex("FolderId", "PlaylistId")
+                    .IsUnique()
+                    .HasFilter("[PlaylistId] IS NOT NULL");
+
+                b.HasIndex("FolderId", "ReleaseId")
+                    .IsUnique()
+                    .HasFilter("[ReleaseId] IS NOT NULL");
+
+                b.HasIndex("FolderId", "TrackId")
+                    .IsUnique()
+                    .HasFilter("[TrackId] IS NOT NULL");
+
+                b.ToTable("FolderItems", t =>
+                    {
+                        t.HasCheckConstraint("CK_FolderItems_OneTarget", "([TrackId] IS NOT NULL AND [PlaylistId] IS NULL AND [ReleaseId] IS NULL) OR ([TrackId] IS NULL AND [PlaylistId] IS NOT NULL AND [ReleaseId] IS NULL) OR ([TrackId] IS NULL AND [PlaylistId] IS NULL AND [ReleaseId] IS NOT NULL)");
+                    });
+            });
+
         modelBuilder.Entity("IskolarTunes.Models.Genre", b =>
             {
                 var id = b.Property<int>("Id")
@@ -306,6 +355,46 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Genres");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.LibrarySavedArtist", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<int>("ArtistProfileId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("SavedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("UserId", "ArtistProfileId");
+
+                b.HasIndex("ArtistProfileId");
+
+                b.HasIndex("SavedAt");
+
+                b.ToTable("LibrarySavedArtists");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.LibrarySavedRelease", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<int>("ReleaseId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("SavedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("UserId", "ReleaseId");
+
+                b.HasIndex("ReleaseId");
+
+                b.HasIndex("SavedAt");
+
+                b.ToTable("LibrarySavedReleases");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.Playlist", b =>
@@ -881,12 +970,82 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Owner");
             });
 
+        modelBuilder.Entity("IskolarTunes.Models.FolderItem", b =>
+            {
+                b.HasOne("IskolarTunes.Models.Folder", "Folder")
+                    .WithMany("Items")
+                    .HasForeignKey("FolderId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("IskolarTunes.Models.Playlist", "Playlist")
+                    .WithMany()
+                    .HasForeignKey("PlaylistId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("IskolarTunes.Models.Release", "Release")
+                    .WithMany()
+                    .HasForeignKey("ReleaseId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("IskolarTunes.Models.Track", "Track")
+                    .WithMany()
+                    .HasForeignKey("TrackId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.Navigation("Folder");
+
+                b.Navigation("Playlist");
+
+                b.Navigation("Release");
+
+                b.Navigation("Track");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.LibrarySavedArtist", b =>
+            {
+                b.HasOne("IskolarTunes.Models.ArtistProfile", "ArtistProfile")
+                    .WithMany()
+                    .HasForeignKey("ArtistProfileId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("ArtistProfile");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.LibrarySavedRelease", b =>
+            {
+                b.HasOne("IskolarTunes.Models.Release", "Release")
+                    .WithMany()
+                    .HasForeignKey("ReleaseId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Release");
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("IskolarTunes.Models.Playlist", b =>
             {
                 b.HasOne("IskolarTunes.Models.Folder", "Folder")
                     .WithMany("Playlists")
                     .HasForeignKey("FolderId")
-                    .OnDelete(DeleteBehavior.SetNull);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("IskolarTunes.Models.ApplicationUser", "Owner")
                     .WithMany()
@@ -1103,6 +1262,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("IskolarTunes.Models.Folder", b =>
             {
+                b.Navigation("Items");
+
                 b.Navigation("Playlists");
             });
 

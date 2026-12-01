@@ -165,6 +165,7 @@ public class PlaylistsController : Controller
         if (playlist == null) return RedirectToAction(nameof(Index));
         if (!IsOwner(playlist)) return Forbid();
 
+        await _context.FolderItems.Where(item => item.PlaylistId == id).ExecuteDeleteAsync();
         _context.Playlists.Remove(playlist); // PlaylistTracks are removed by cascade
         await _context.SaveChangesAsync();
 

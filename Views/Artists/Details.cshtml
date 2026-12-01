@@ -40,6 +40,11 @@
                 }
                 else
                 {
+                    <form asp-controller="Library" asp-action="SaveArtist" asp-route-id="@Model.ArtistProfileId" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="save" value="@(!Model.IsSavedInLibrary ? "true" : "false")" />
+                        <button class="it-pill" type="submit">@(Model.IsSavedInLibrary ? "Remove from Library" : "Save to Library")</button>
+                    </form>
                     <a class="it-pill it-pill-ghost" asp-controller="Home" asp-action="Index">Back to home</a>
                 }
             </div>

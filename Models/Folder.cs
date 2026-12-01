@@ -16,4 +16,5 @@ public class Folder
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public ICollection<Playlist> Playlists { get; set; } = new List<Playlist>();
+    public ICollection<FolderItem> Items { get; set; } = new List<FolderItem>();
 }

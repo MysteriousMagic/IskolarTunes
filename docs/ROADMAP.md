@@ -57,11 +57,11 @@ Rules for wording:
 
 ### Already built
 - **Accounts:** scaffolded Identity pages in `Areas/Identity/Pages/Account` (register, login, two-factor, recovery codes, forgot and reset password, email confirmation), lockout (5 tries, 15 minutes), rate limiting on auth pages, login alert emails (`LoginAlertService`), SMTP email sender, and Listener/Artist/Admin roles.
-- **Artist accounts:** artist sign-in and registration, pending review, `ArtistProfile`, artist policies, and admin approval/rejection. Registration collects full name, stage name, college or department (including None/Other and a conditional custom-department field), and rights confirmation. Studio is implemented on `feature/artist-studio` (based on the unmerged upload-form branch); artist settings are not built yet.
-- **Track metadata foundation:** `Genre`, `TrackGenre`, `Release`, track visibility and metadata columns, genre seeding/backfill, and `TrackQueries.PublicTracks()` (Public tracks from approved artists). The multi-genre create/edit form is implemented on `feature/upload-form-v2` (not yet merged); the legacy `Track.Genre` remains for existing catalogue consumers until they are updated.
-- **Tracks:** on `develop`, upload, edit and delete actions remain in `TracksController`; the feature branches move artist management into Studio. Audio and cover are served through `MediaController` (`media/audio/{id}`, `media/cover/{id}`), with search on `Tracks/Index`, likes (`TrackLike`, `ToggleLike`), play records (`TrackPlay`, `RecordPlay`, `Track.PlayCount`), Trending page and "Trending this week" on Home.
-- **Playlists:** create, edit, delete, add and remove tracks (`PlaylistsController`).
-- **Home:** spotlight hero, college chips, genre tiles, song shelf, trending, shuffle/queue/repeat code in `wwwroot/js/site.js`.
+- **Artist accounts:** artist sign-in and registration, pending review, `ArtistProfile`, artist policies, and admin approval/rejection. Registration collects full name, stage name, college or department (including None/Other and a conditional custom-department field), and rights confirmation. Artist Studio and artist settings are integrated.
+- **Track metadata:** `Genre`, `TrackGenre`, `Release`, track visibility and metadata columns, genre seeding/backfill, `TrackQueries.PublicTracks()`, and the multi-genre upload/edit form. The legacy `Track.Genre` remains for existing catalogue consumers until they are updated.
+- **Tracks:** artist upload, edit and delete are managed in Studio; listener routes remain in `TracksController`. Audio and cover are served through `MediaController` (`media/audio/{id}`, `media/cover/{id}`), with search on `Tracks/Index`, likes (`TrackLike`, `ToggleLike`), play records (`TrackPlay`, `RecordPlay`, `Track.PlayCount`), Trending page and "Trending this week" on Home.
+- **Playlists and Library:** playlist management, saved artists/releases, liked songs, folders and collections are available through the Library and collection pages.
+- **Home and player:** spotlight hero, college chips, genre tiles, song shelf, trending, persistent playback and partial navigation.
 - **Artist page:** `/artists/{id}` (`id` is the user id string).
 - **Admin console:** pending artist review and track/dedication reports; content reporting is available from Settings > About > Copyright and takedown.
 - **Seed data:** startup ensures roles and 44 genres; configured admin setup and Development-only demo artists, tracks, audio, listener and dedications are implemented. Notifications are not seeded because their model is not implemented.
@@ -74,11 +74,10 @@ Rules for wording:
 **Configured local database, checked 2026-11-30:** migrations through `20261130083542_AddAdminConsole` are applied; `20261130104520_ExpandUserCollegeDepartment` is Pending. This is the configured local database only; do not assume another environment has the same migration state. No migration was applied during this roadmap update.
 
 ### Not built on `develop` yet (remaining work in section 7)
-- Artist Studio and the upload-form v2 are implemented on unmerged feature branches; artist settings remain to be built.
-- Library page and folders, follows, notifications, listener profile page, search results page, collections page and catalogues page.
-- Persistent player/partial navigation, journey player and player panel.
+- Follows, notifications, listener profile page, search results page and catalogues page.
+- Journey player and player panel.
 - Explicit-content behavior and listening-activity behavior (the `expl` and `actv` settings remain "Coming soon").
-- Full responsive/accessibility pass, automated tests, and final release walkthrough. No automated test project currently exists in the repository.
+- Full responsive/accessibility pass and final release walkthrough.
 
 ### Remote branch state
 The 13 remote `fix/*` branches listed in section 6 are all merged into `develop` at this snapshot; there are no unmerged remote branches. Recheck before starting a branch because this state can change.
@@ -160,13 +159,13 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [~] | `feature/admin-console` (success alert differs from specified toast) | Must | artist-accounts |
 | [x] | `feature/seed-data` | Must | track-metadata, artist-accounts |
 | [x] | `feature/external-login` | Should | none |
-| [x] | `feature/artist-studio` (implemented on branch; not yet merged) | Must | artist-accounts, track-metadata, upload-form-v2 |
-| [x] | `feature/upload-form-v2` (implemented on branch; not yet merged) | Must | track-metadata, artist-accounts |
-| [~] | `feature/artist-settings` (implemented on branch; follow-request enforcement remains) | Should | artist-studio |
-| [ ] | `feature/persistent-player` | Must | none |
+| [x] | `feature/artist-studio` | Must | artist-accounts, track-metadata, upload-form-v2 |
+| [x] | `feature/upload-form-v2` | Must | track-metadata, artist-accounts |
+| [~] | `feature/artist-settings` (follow-request enforcement remains) | Should | artist-studio |
+| [x] | `feature/persistent-player` | Must | none |
 | [x] | `feature/library` | Must | none (folders included) |
 | [ ] | `feature/search-results` | Must | track-metadata |
-| [ ] | `feature/collections` | Must | track-metadata |
+| [x] | `feature/collections` | Must | track-metadata |
 | [ ] | `feature/journey-player` | Should | persistent-player |
 | [ ] | `feature/follows` | Should | artist-accounts, artist-settings |
 | [ ] | `feature/catalogues` | Should | track-metadata, collections |
@@ -180,7 +179,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [ ] | `feature/tests` | Should | all features |
 | [ ] | `release/final` | Must | everything |
 
-**Recommended next sequence from this snapshot:** merge `feature/upload-form-v2` first (the current `feature/artist-studio` branch is based on it), then review and merge Studio, followed by `feature/artist-settings`. Complete `feature/follows` after artist settings so follow requests enforce `allowfollows`; listener foundations (`persistent-player`, `library`, `search-results`, and `collections`) can proceed independently once their listed dependencies are met. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `notifications` after both `follows` and `dedications`; `listener-profile` after `follows`; `listening-activity` after `persistent-player` (and reuse Recents if `collections` is already built). Do `ui-polish`, `tests`, and `release/final` after feature work.
+**Recommended next sequence from this snapshot:** complete `feature/follows` after artist settings so follow requests enforce `allowfollows`. The persistent player, library, and collections are integrated; `feature/search-results` remains and can proceed once its listed dependencies are met. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `notifications` after both `follows` and `dedications`; `listener-profile` after `follows`; `listening-activity` after `persistent-player` (and reuse Recents from collections). Do `ui-polish`, `tests`, and `release/final` after feature work.
 
 ---
 
@@ -346,9 +345,9 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 
 #### `feature/library`
 **Goal:** the "Your Library" page. **FSD:** SCR-03 (FS-LIB-01 to FS-LIB-09), US-026 to US-034. **Guide:** PG-04.
-- **Data:** `Folder` (Id, OwnerId, Name, CreatedAt) and `Playlist.FolderId?`. Folder contents are a later enhancement (FSD FS-COL-04); a folder is an empty container for now. Offline downloads and the "Downloaded" filter are out of scope for v1 (see resolved decision 5).
+- **Data:** `Folder` (Id, OwnerId, Name, CreatedAt) and `Playlist.FolderId?`. **Approved scope expansion:** folders can contain public tracks, the listener's playlists, and public releases; folder items are stored separately and folder deletion clears playlist folder references first. Saved releases and saved artists are represented in the Library; integration with followed artists remains part of `feature/follows`. Optional download flag per item (`LibraryFlag`), see open decisions.
 - **Route:** `GET /library?filter=&sort=&view=&q=`; `POST /library/createplaylist`, `/createfolder`.
-- **`LibraryService.GetItems`** merges into one list: "Liked songs" (always present), the user's playlists, folders, saved releases and followed artists (those two arrive with `feature/follows` and releases). Each item: kind, name, creator, count, added date, meta text "Kind · creator".
+- **`LibraryService.GetItems`** merges into one list: "Liked songs" (always present), the user's playlists, folders, saved releases, and saved artists. Each item: kind, name, creator, count, added date, meta text "Kind · creator". Release and artist items can be saved or removed from their detail pages; followed artists are integrated by `feature/follows`.
 - **Filter chips** (one at a time): "All" (default), "Playlists" (also folders), "Albums", "Singles", "Extended plays", "Mixtapes", "Artists". **Search** "Search in your library" matches name and creator. **Sort menu** "Sort by": Recents, Recently added, Release date, Alphabetical, Creator (default from the `sort` setting). **Layouts** "View as": Default list, Compact list, Compact grid, Default grid (default from `libv`; `favfirst` pins Liked songs).
 - **"+ Create"** menu: "Playlist" ("Create a playlist with your songs") and "Folder" ("Organize your playlists"). Dialog titles "New playlist" / "New folder", field "Playlist name" / "Folder name" with placeholder "My playlist", max 40 characters, trimmed. "Create" does nothing while the name is empty. Buttons "Cancel" and "Create".
 - Count text "n items". Empty state: "Nothing here yet" and "Try a different filter or search, or create a playlist or folder."

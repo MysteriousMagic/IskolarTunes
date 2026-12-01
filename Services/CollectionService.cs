@@ -1,0 +1,287 @@
+using IskolarTunes.Data;
+using IskolarTunes.Models;
+using IskolarTunes.ViewModels;
+using Microsoft.EntityFrameworkCore;
+
+namespace IskolarTunes.Services;
+
+public sealed class CollectionService
+{
+    private const int MaxTracks = 60;
+    private const int MaxGenreLength = 100;
+    private readonly ApplicationDbContext _db;
+
+    public CollectionService(ApplicationDbContext db) => _db = db;
+
+    public async Task<CollectionViewModel?> GetAsync(
+        string kind,
+        int? id,
+        string? college,
+        string? genre,
+        string? type,
+        string userId)
+    {
+        var selectedCollege = string.IsNullOrWhiteSpace(college) ? string.Empty : college.Trim();
+        if (!string.IsNullOrEmpty(selectedCollege) && !Colleges.Filters.Contains(selectedCollege, StringComparer.Ordinal))
+            selectedCollege = string.Empty;
+
+        var selectedGenre = string.IsNullOrWhiteSpace(genre) ? string.Empty : genre.Trim();
+        if (selectedGenre.Length > MaxGenreLength) selectedGenre = selectedGenre[..MaxGenreLength];
+
+        var selectedType = string.IsNullOrWhiteSpace(type) ? string.Empty : type.Trim();
+        if (selectedType.Length > 40) selectedType = selectedType[..40];
+
+        var normalizedKind = kind.Trim().ToLowerInvariant();
+        var tracks = new List<CollectionTrackViewModel>();
+        string title;
+        string creator = string.Empty;
+        string label;
+        bool canManagePlaylist = false;
+        bool canSaveRelease = false;
+        bool releaseSaved = false;
+
+        switch (normalizedKind)
+        {
+            case "liked":
+                title = "Liked songs";
+                label = "PLAYLIST";
+                tracks = await ProjectTracks(PublicTracks()
+                    .Where(track => track.Likes.Any(like => like.UserId == userId))
+                    .OrderByDescending(track => track.Likes
+                        .Where(like => like.UserId == userId)
+                        .Select(like => (DateTime?)like.LikedAt)
+                        .Max()), userId)
+                    .ToListAsync();
+                break;
+
+            case "playlist":
+                if (id is null or <= 0) return null;
+                var playlist = await _db.Playlists.AsNoTracking()
+                    .Where(item => item.Id == id.Value)
+                    .Select(item => new { item.Id, item.Name, item.OwnerId, item.IsPublic, Creator = item.Owner!.FullName })
+                    .FirstOrDefaultAsync();
+                if (playlist is null || (!playlist.IsPublic && playlist.OwnerId != userId)) return null;
+
+                title = playlist.Name;
+                creator = playlist.Creator;
+                label = "PLAYLIST";
+                canManagePlaylist = playlist.OwnerId == userId;
+                tracks = await ProjectTracks(_db.PlaylistTracks.AsNoTracking()
+                    .Where(link => link.PlaylistId == playlist.Id)
+                    .OrderBy(link => link.Position)
+                    .Select(link => link.Track!)
+                    .PublicTracks(), userId)
+                    .ToListAsync();
+                break;
+
+            case "release":
+                if (id is null or <= 0) return null;
+                var release = await _db.Releases.AsNoTracking()
+                    .Where(item => item.Id == id.Value && item.Tracks.Any(track =>
+                        track.Visibility == TrackVisibility.Public
+                        && track.Uploader != null
+                        && track.Uploader.ArtistProfile != null
+                        && track.Uploader.ArtistProfile.Status == ArtistStatus.Approved))
+                    .Select(item => new
+                    {
+                        item.Id,
+                        item.Title,
+                        item.Year,
+                        item.ReleaseType,
+                        Creator = item.Owner!.ArtistProfile != null ? item.Owner.ArtistProfile.StageName : item.Owner!.FullName
+                    })
+                    .FirstOrDefaultAsync();
+                if (release is null) return null;
+                canSaveRelease = release.ReleaseType is ReleaseType.Album or ReleaseType.Single or ReleaseType.EP or ReleaseType.Mixtape;
+                if (canSaveRelease)
+                    releaseSaved = await _db.LibrarySavedReleases.AnyAsync(item => item.UserId == userId && item.ReleaseId == release.Id);
+
+                title = release.Title;
+                creator = release.Creator;
+                label = ReleaseLabel(release.ReleaseType);
+                tracks = await ProjectTracks(PublicTracks()
+                    .Where(track => track.ReleaseId == release.Id)
+                    .OrderBy(track => track.UploadedAt), userId)
+                    .ToListAsync();
+                break;
+
+            case "filter":
+                var filteredTracks = ApplyGenreFilter(PublicTracks(), selectedGenre);
+                if (!string.IsNullOrEmpty(selectedCollege))
+                    filteredTracks = filteredTracks.Where(track => track.College == selectedCollege);
+                ReleaseType? selectedReleaseType = null;
+                if (!string.IsNullOrEmpty(selectedType)
+                    && Enum.TryParse<ReleaseType>(selectedType, true, out var filterType)
+                    && Enum.IsDefined(filterType))
+                {
+                    selectedReleaseType = filterType;
+                    filteredTracks = filteredTracks.Where(track => track.Release != null && track.Release.ReleaseType == filterType);
+                }
+                else
+                {
+                    selectedType = string.Empty;
+                }
+                title = FilterTitle(selectedCollege, selectedGenre);
+                if (selectedReleaseType is { } releaseTypeFilter)
+                    title += $" · {ReleaseTypeTitle(releaseTypeFilter)}";
+                label = "COLLECTION";
+                tracks = await ProjectTracks(filteredTracks.OrderByDescending(track => track.FirstPublishedAt ?? track.UploadedAt), userId)
+                    .ToListAsync();
+                break;
+
+            case "newest":
+                title = "New releases";
+                label = "CATALOGUE";
+                tracks = await ProjectTracks(PublicTracks()
+                    .OrderByDescending(track => track.FirstPublishedAt ?? track.UploadedAt), userId)
+                    .ToListAsync();
+                break;
+
+            case "top":
+                title = "Charts";
+                label = "CATALOGUE";
+                tracks = await ProjectTracks(PublicTracks()
+                    .OrderByDescending(track => track.PlayCount)
+                    .ThenByDescending(track => track.UploadedAt), userId)
+                    .ToListAsync();
+                break;
+
+            case "type":
+                if (!Enum.TryParse<ReleaseType>(selectedType, true, out var releaseType)
+                    || !Enum.IsDefined(releaseType)) return null;
+                title = ReleaseTypeTitle(releaseType);
+                label = "RELEASE TYPE";
+                tracks = await ProjectTracks(PublicTracks()
+                    .Where(track => track.Release != null && track.Release.ReleaseType == releaseType)
+                    .OrderByDescending(track => track.FirstPublishedAt ?? track.UploadedAt), userId)
+                    .ToListAsync();
+                break;
+
+            case "recent":
+                title = "Recents";
+                label = "HISTORY";
+                var recentTracks = await _db.TrackPlays.AsNoTracking()
+                    .Where(play => play.UserId == userId)
+                    .Join(PublicTracks(), play => play.TrackId, track => track.Id,
+                        (play, track) => new { play.TrackId, play.PlayedAt })
+                    .GroupBy(play => play.TrackId)
+                    .Select(group => new { TrackId = group.Key, PlayedAt = group.Max(play => play.PlayedAt) })
+                    .OrderByDescending(item => item.PlayedAt)
+                    .Take(MaxTracks)
+                    .ToListAsync();
+                var recentIds = recentTracks.Select(item => item.TrackId).ToArray();
+                var recentItems = await ProjectTracks(PublicTracks().Where(track => recentIds.Contains(track.Id)), userId)
+                    .ToListAsync();
+                var recentById = recentItems.ToDictionary(track => track.Id);
+                tracks = recentTracks.Where(item => recentById.ContainsKey(item.TrackId))
+                    .Select(item => recentById[item.TrackId])
+                    .ToList();
+                break;
+
+            default:
+                return null;
+        }
+
+        tracks = tracks.Take(MaxTracks).ToList();
+        var queueTrackIds = tracks.Select(track => track.Id).ToArray();
+        for (var index = 0; index < tracks.Count; index++)
+        {
+            tracks[index].Position = index + 1;
+            tracks[index].QueueTrackIds = queueTrackIds;
+        }
+
+        var durationMinutes = (int)Math.Round(tracks.Sum(track => (double)track.DurationSeconds) / 60d, MidpointRounding.AwayFromZero);
+        return new CollectionViewModel
+        {
+            Kind = normalizedKind,
+            Id = id,
+            Label = label,
+            Title = title,
+            Creator = creator,
+            Summary = durationMinutes > 0
+                ? $"{tracks.Count} {(tracks.Count == 1 ? "song" : "songs")} · {durationMinutes} min"
+                : $"{tracks.Count} {(tracks.Count == 1 ? "song" : "songs")}",
+            College = selectedCollege,
+            Genre = selectedGenre,
+            Type = selectedType,
+            Colleges = Colleges.Filters,
+            Genres = await _db.Genres.AsNoTracking().OrderBy(item => item.Name).Select(item => item.Name).ToListAsync(),
+            ReleaseTypes = Enum.GetNames<ReleaseType>(),
+            Tracks = tracks,
+            CanManagePlaylist = canManagePlaylist,
+            CanSaveRelease = canSaveRelease,
+            ReleaseSaved = releaseSaved,
+            EmptyMessage = normalizedKind == "liked"
+                ? "Nothing here yet. Tap the heart on songs you love and they will show up here."
+                : EmptyMessageFor(normalizedKind)
+        };
+    }
+
+    private IQueryable<Track> PublicTracks() => _db.Tracks.AsNoTracking().PublicTracks();
+
+    private static IQueryable<Track> ApplyGenreFilter(IQueryable<Track> tracks, string genre) =>
+        string.IsNullOrEmpty(genre)
+            ? tracks
+            : tracks.Where(track => track.Genre == genre
+                || track.TrackGenres.Any(link => link.CustomName == genre || link.Genre.Name == genre));
+
+    private IQueryable<CollectionTrackViewModel> ProjectTracks(IQueryable<Track> tracks, string userId) =>
+        tracks.Take(MaxTracks).Select(track => new CollectionTrackViewModel
+        {
+            Id = track.Id,
+            Title = track.Title,
+            ArtistName = track.Uploader!.ArtistProfile!.StageName,
+            Album = track.Release != null ? track.Release.Title : string.Empty,
+            ReleaseId = track.ReleaseId,
+            Genre = track.Genre,
+            Plays = track.PlayCount,
+            DurationSeconds = track.DurationSeconds,
+            LikeCount = track.Likes.Count(),
+            LikedByMe = track.Likes.Any(like => like.UserId == userId),
+            HasCover = track.CoverImagePath != null
+        });
+
+    private static string ReleaseLabel(ReleaseType releaseType) => releaseType switch
+    {
+        ReleaseType.Single => "SINGLE",
+        ReleaseType.EP => "EP",
+        ReleaseType.Album => "ALBUM",
+        ReleaseType.Mixtape => "MIXTAPE",
+        _ => "RELEASE"
+    };
+
+    private static string ReleaseTypeTitle(ReleaseType releaseType) => releaseType switch
+    {
+        ReleaseType.EP => "EP releases",
+        ReleaseType.Others => "Other releases",
+        _ => $"{EnumLabel(releaseType)} releases"
+    };
+
+    private static string EnumLabel(ReleaseType releaseType) => releaseType switch
+    {
+        ReleaseType.LiveAlbum => "Live album",
+        ReleaseType.SoundtrackScore => "Soundtrack / score",
+        ReleaseType.SpokenWord => "Spoken word",
+        _ => releaseType.ToString()
+    };
+
+    private static string FilterTitle(string college, string genre) => (college, genre) switch
+    {
+        (not "", not "") => $"{college} · {genre}",
+        (not "", "") => college,
+        ("", not "") => genre,
+        _ => "All songs"
+    };
+
+    private static string EmptyMessageFor(string kind) => kind switch
+    {
+        "playlist" => "This playlist has no public songs yet.",
+        "release" => "This release has no public songs yet.",
+        "filter" => "No songs match these filters yet.",
+        "newest" => "No new releases yet.",
+        "top" => "No charts yet. Play some tracks first.",
+        "type" => "No releases of this type yet.",
+        "recent" => "No recently played songs yet.",
+        _ => "No songs in this collection yet."
+    };
+}

@@ -169,6 +169,7 @@ public class StudioController : Controller
         await using (var transaction = await _context.Database.BeginTransactionAsync())
         {
             await _dedications.HideForTrackAsync(track.Id);
+            await _context.FolderItems.Where(item => item.TrackId == track.Id).ExecuteDeleteAsync();
             _context.Tracks.Remove(track);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
