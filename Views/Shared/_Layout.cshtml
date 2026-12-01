@@ -1,7 +1,8 @@
 ﻿@{
     var ctrl = (ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty).ToLowerInvariant();
-    string Active(string name) => ctrl == name ? " active" : string.Empty;
-    string? Current(string name) => ctrl == name ? "page" : null;
+    var isLibrary = ctrl == "library" || ctrl == "playlists";
+    string Active(string name) => ctrl == name || name == "library" && isLibrary ? " active" : string.Empty;
+    string? Current(string name) => ctrl == name || name == "library" && isLibrary ? "page" : null;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -55,7 +56,7 @@
                 <nav class="it-tabs" aria-label="Main">
                     <a class="it-tab@(Active("home"))" data-nav="true" aria-current="@Current("home")" asp-area="" asp-controller="Home" asp-action="Index">Discover</a>
                     <a class="it-tab@(Active("tracks"))" data-nav="true" aria-current="@Current("tracks")" asp-area="" asp-controller="Tracks" asp-action="Index">Tracks</a>
-                    <a class="it-tab@(Active("playlists"))" id="itLibraryLink" data-favorite-count-url="@(User.Identity?.IsAuthenticated == true ? Url.Action("FavoriteCount", "Tracks") : "")" data-nav="true" aria-current="@Current("playlists")" asp-area="" asp-controller="Playlists" asp-action="Index">Library</a>
+                    <a class="it-tab@(Active("library"))" id="itLibraryLink" data-favorite-count-url="@(User.Identity?.IsAuthenticated == true ? Url.Action("FavoriteCount", "Tracks") : "")" data-nav="true" aria-current="@Current("library")" asp-area="" asp-controller="Library" asp-action="Index">Library</a>
                 </nav>
 
                 <form class="it-search ms-lg-auto" role="search" data-nav="true" asp-area="" asp-controller="Tracks" asp-action="Index" method="get">

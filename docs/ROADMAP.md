@@ -322,7 +322,7 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 - **Data:** `Folder` (Id, OwnerId, Name, CreatedAt) and `Playlist.FolderId?`. `// TODO(decision)`: folder contents are a later enhancement (FSD FS-COL-04); a folder is an empty container for now. Optional download flag per item (`LibraryFlag`), see open decisions.
 - **Route:** `GET /library?filter=&sort=&view=&q=`; `POST /library/createplaylist`, `/createfolder`.
 - **`LibraryService.GetItems`** merges into one list: "Liked songs" (always present), the user's playlists, folders, saved releases and followed artists (those two arrive with `feature/follows` and releases). Each item: kind, name, creator, count, added date, meta text "Kind · creator".
-- **Filter chips** (one at a time): "Playlists" (also folders), "Albums", "Singles", "Extended plays", "Mixtapes", "Artists", "Downloaded". **Search** "Search in your library" matches name and creator. **Sort menu** "Sort by": Recents, Recently added, Release date, Alphabetical, Creator (default from the `sort` setting). **Layouts** "View as": Default list, Compact list, Compact grid, Default grid (default from `libv`; `favfirst` pins Liked songs).
+- **Filter chips** (one at a time): "All" (default), "Playlists" (also folders), "Albums", "Singles", "Extended plays", "Mixtapes", "Artists". **Search** "Search in your library" matches name and creator. **Sort menu** "Sort by": Recents, Recently added, Release date, Alphabetical, Creator (default from the `sort` setting). **Layouts** "View as": Default list, Compact list, Compact grid, Default grid (default from `libv`; `favfirst` pins Liked songs).
 - **"+ Create"** menu: "Playlist" ("Create a playlist with your songs") and "Folder" ("Organize your playlists"). Dialog titles "New playlist" / "New folder", field "Playlist name" / "Folder name" with placeholder "My playlist", max 40 characters, trimmed. "Create" does nothing while the name is empty. Buttons "Cancel" and "Create".
 - Count text "n items". Empty state: "Nothing here yet" and "Try a different filter or search, or create a playlist or folder."
 - Reuse the existing `PlaylistsController` for playlist management. Do not create a second playlist model.
@@ -455,7 +455,7 @@ Everything the generic polish spec asks for, once the pages it covers exist:
 | 2 | `ArtistProfile` table or fields on `ApplicationUser` | `ArtistProfile` for stage name and status; reuse `Bio` and `UserSocialLink` | artist-accounts |
 | 3 | Content of the blocked-words list for dedications | Small list in one class or config file, owned by the team (currently a 2-word placeholder in `DedicationService`) | dedications (already shipped with placeholder — revisit) |
 | 4 | Social sign-in for artists (FSD OI-08) | Not offered in version 1 | external-login |
-| 5 | "Downloaded" filter and offline mode (FSD OI-10) | Treat as "save for later", or remove the filter | library |
+| 5 | "Downloaded" filter and offline mode (FSD OI-10) | Remove the filter; offline downloads and save-for-later are out of scope for v1 | resolved in library |
 | 6 | Gigs: no screen creates them (FSD FS-ART-05, `ngig`) | Seed sample gigs, or a small Studio form (Could) | follows |
 | 7 | Profile visibility option "Followers" (FSD has 3 options, catalog has 2) | Keep "Everyone" and "Only me" | listener-profile |
 | 8 | Playlist name limit: FSD dialog says 40, the column allows 100 | Limit the dialog to 40, keep the column | library |

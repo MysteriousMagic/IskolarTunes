@@ -20,5 +20,8 @@ public class Playlist
     public string OwnerId { get; set; } = string.Empty;
     public ApplicationUser? Owner { get; set; }
 
+    public int? FolderId { get; set; }
+    public Folder? Folder { get; set; }
+
     public ICollection<PlaylistTrack> PlaylistTracks { get; set; } = new List<PlaylistTrack>();
 }

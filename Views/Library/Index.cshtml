@@ -1,0 +1,193 @@
+@using IskolarTunes.Services
+@using IskolarTunes.ViewModels
+@model LibraryViewModel
+@{
+    ViewData["Title"] = "Your Library";
+    var filters = new[]
+    {
+        (Value: "all", Label: "All"),
+        (Value: "playlists", Label: "Playlists"),
+        (Value: "albums", Label: "Albums"),
+        (Value: "singles", Label: "Singles"),
+        (Value: "extended-plays", Label: "Extended plays"),
+        (Value: "mixtapes", Label: "Mixtapes"),
+        (Value: "artists", Label: "Artists")
+    };
+    var showLikedTracks = Model.Filter is "all" or "playlists" && Model.Query.Length == 0;
+    var noContent = Model.Items.Count == 0
+        || !Model.Items.Any(item => item.Kind != LibraryItemKind.LikedSongs || item.Count > 0);
+    string CountText(LibraryItemViewModel item) => item.Kind == LibraryItemKind.Folder
+        ? $"{item.Count} items"
+        : item.Count == 1 ? "1 song" : $"{item.Count} songs";
+}
+
+<link rel="stylesheet" href="~/css/library.css" asp-append-version="true" />
+
+<div class="it-library">
+    <header class="it-library-heading">
+        <div>
+            <h1>Your Library</h1>
+            <p>Keep your playlists and folders together.</p>
+        </div>
+        <div class="dropdown">
+            <button type="button" class="it-library-create" data-bs-toggle="dropdown" aria-expanded="false">+ Create</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><button type="button" class="dropdown-item" data-library-dialog="newPlaylistDialog">Playlist</button></li>
+                <li><button type="button" class="dropdown-item" data-library-dialog="newFolderDialog">Folder</button></li>
+            </ul>
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string success)
+    {
+        <p class="it-library-notice" role="status">@success</p>
+    }
+    @if (TempData["LibraryError"] is string error)
+    {
+        <p class="it-library-error" role="alert">@error</p>
+    }
+
+    <nav class="it-library-filters" aria-label="Filter your library">
+        @foreach (var filter in filters)
+        {
+            var active = Model.Filter == filter.Value;
+            <a class="it-library-filter@(active ? " active" : string.Empty)"
+               data-nav="true"
+               aria-current="@(active ? "page" : null)"
+               href="@Url.Action("Index", "Library", new { filter = filter.Value, sort = Model.Sort, view = Model.View, q = Model.Query })">@filter.Label</a>
+        }
+    </nav>
+
+    <div class="it-library-controls">
+        <form class="it-library-search" asp-controller="Library" asp-action="Index" method="get" data-nav="true">
+            <input type="hidden" name="filter" value="@Model.Filter" />
+            <input type="hidden" name="sort" value="@Model.Sort" />
+            <input type="hidden" name="view" value="@Model.View" />
+            <label class="visually-hidden" for="libraryQuery">Search in your library</label>
+            <input id="libraryQuery" class="form-control" type="search" name="q" value="@Model.Query" maxlength="100" placeholder="Search in your library" />
+            <button type="submit" class="it-library-search-button">Search</button>
+        </form>
+
+        <form class="it-library-select" asp-controller="Library" asp-action="Index" method="get" data-nav="true" data-library-auto-submit>
+            <input type="hidden" name="filter" value="@Model.Filter" />
+            <input type="hidden" name="q" value="@Model.Query" />
+            <input type="hidden" name="view" value="@Model.View" />
+            <label for="librarySort">Sort by</label>
+            <select id="librarySort" class="form-select" name="sort">
+                <option value="recents" selected="@(Model.Sort == "recents" ? "selected" : null)">Recents</option>
+                <option value="recently-added" selected="@(Model.Sort == "recently-added" ? "selected" : null)">Recently added</option>
+                <option value="release-date" selected="@(Model.Sort == "release-date" ? "selected" : null)">Release date</option>
+                <option value="alphabetical" selected="@(Model.Sort == "alphabetical" ? "selected" : null)">Alphabetical</option>
+                <option value="creator" selected="@(Model.Sort == "creator" ? "selected" : null)">Creator</option>
+            </select>
+        </form>
+
+        <form class="it-library-select" asp-controller="Library" asp-action="Index" method="get" data-nav="true" data-library-auto-submit>
+            <input type="hidden" name="filter" value="@Model.Filter" />
+            <input type="hidden" name="q" value="@Model.Query" />
+            <input type="hidden" name="sort" value="@Model.Sort" />
+            <label for="libraryView">View as</label>
+            <select id="libraryView" class="form-select" name="view">
+                <option value="default-list" selected="@(Model.View == "default-list" ? "selected" : null)">Default list</option>
+                <option value="compact-list" selected="@(Model.View == "compact-list" ? "selected" : null)">Compact list</option>
+                <option value="compact-grid" selected="@(Model.View == "compact-grid" ? "selected" : null)">Compact grid</option>
+                <option value="default-grid" selected="@(Model.View == "default-grid" ? "selected" : null)">Default grid</option>
+            </select>
+        </form>
+    </div>
+
+    <p class="it-library-count" aria-live="polite">@Model.ResultCount @(Model.ResultCount == 1 ? "item" : "items")</p>
+
+    @if (noContent)
+    {
+        <section class="it-library-empty" aria-labelledby="libraryEmptyTitle">
+            <h2 id="libraryEmptyTitle">Nothing here yet</h2>
+            <p>Try a different filter or search, or create a playlist or folder.</p>
+        </section>
+    }
+
+    @if (Model.Items.Count > 0)
+    {
+        <div class="it-library-items it-library-view-@Model.View">
+            @foreach (var item in Model.Items)
+            {
+                <article class="it-library-card">
+                    <div class="it-library-card-art" aria-hidden="true">@(item.Kind == LibraryItemKind.Folder ? "Folder" : item.KindLabel)</div>
+                    <div class="it-library-card-content">
+                        @if (item.Kind == LibraryItemKind.Playlist)
+                        {
+                            <h2><a data-nav="true" href="@Url.Action("Details", "Playlists", new { id = item.Id })">@item.Name</a></h2>
+                        }
+                        else if (item.Kind == LibraryItemKind.LikedSongs && item.Count > 0 && showLikedTracks)
+                        {
+                            <h2><a data-nav="true" href="#likedSongs">@item.Name</a></h2>
+                        }
+                        else
+                        {
+                            <h2>@item.Name</h2>
+                        }
+                        <p class="it-library-meta">@item.KindLabel &middot; @item.Creator</p>
+                        <p class="it-library-item-count">@CountText(item)</p>
+                        @if (item.AddedAt > DateTime.MinValue)
+                        {
+                            <time class="it-library-date" datetime="@item.AddedAt.ToString("O")">Added @TimeHelper.Ago(item.AddedAt)</time>
+                        }
+                    </div>
+                    @if (item.Kind == LibraryItemKind.Playlist)
+                    {
+                        <div class="it-library-actions">
+                            <a data-nav="true" asp-controller="Playlists" asp-action="Edit" asp-route-id="@item.Id">Edit</a>
+                            <a data-nav="true" asp-controller="Playlists" asp-action="Delete" asp-route-id="@item.Id">Delete</a>
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+    }
+
+    @if (showLikedTracks && Model.LikedTracks.Count > 0)
+    {
+        <section id="likedSongs" class="it-library-liked" aria-labelledby="likedSongsTitle">
+            <h2 id="likedSongsTitle">Liked songs</h2>
+            <div class="it-library-liked-list">
+                @foreach (var track in Model.LikedTracks)
+                {
+                    <a class="it-library-liked-row" data-nav="true" href="@Url.Action("Details", "Tracks", new { id = track.Id })">
+                        <span class="it-library-track-art" aria-hidden="true">♪</span>
+                        <span><strong>@track.Title</strong><small>@track.ArtistName</small></span>
+                    </a>
+                }
+            </div>
+        </section>
+    }
+</div>
+
+<dialog id="newPlaylistDialog" class="it-library-dialog" aria-labelledby="newPlaylistTitle">
+    <form asp-controller="Library" asp-action="CreatePlaylist" method="post" data-nav="true" data-library-create>
+        @Html.AntiForgeryToken()
+        <h2 id="newPlaylistTitle">New playlist</h2>
+        <label for="newPlaylistName">Playlist name</label>
+        <input id="newPlaylistName" class="form-control" name="name" type="text" placeholder="My playlist" maxlength="40" required data-library-name />
+        <div class="it-library-dialog-actions">
+            <button type="button" class="it-library-cancel" data-library-close>Cancel</button>
+            <button type="submit" class="it-library-create" disabled>Create</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="newFolderDialog" class="it-library-dialog" aria-labelledby="newFolderTitle">
+    <form asp-controller="Library" asp-action="CreateFolder" method="post" data-nav="true" data-library-create>
+        @Html.AntiForgeryToken()
+        <h2 id="newFolderTitle">New folder</h2>
+        <label for="newFolderName">Folder name</label>
+        <input id="newFolderName" class="form-control" name="name" type="text" placeholder="My playlist" maxlength="40" required data-library-name />
+        <div class="it-library-dialog-actions">
+            <button type="button" class="it-library-cancel" data-library-close>Cancel</button>
+            <button type="submit" class="it-library-create" disabled>Create</button>
+        </div>
+    </form>
+</dialog>
+
+@section Scripts {
+    <script src="~/js/library.js" asp-append-version="true"></script>
+}

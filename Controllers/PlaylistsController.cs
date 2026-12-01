@@ -21,55 +21,8 @@ public class PlaylistsController : Controller
         _userManager = userManager;
     }
 
-    // READ (list): public playlists plus my own private ones
-    public async Task<IActionResult> Index()
-    {
-        var userId = _userManager.GetUserId(User)!;
-
-        var playlists = await _context.Playlists
-            .Include(p => p.Owner)
-            .Include(p => p.PlaylistTracks.Where(pt => pt.Track != null
-                && pt.Track.Visibility == TrackVisibility.Public
-                && pt.Track.Uploader!.ArtistProfile != null
-                && pt.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved))
-            .Where(p => p.IsPublic || p.OwnerId == userId)
-            .OrderByDescending(p => p.CreatedAt)
-            .ToListAsync();
-
-        var settings = await _context.UserSettings
-            .AsNoTracking()
-            .Where(s => s.UserId == userId && (s.Key == "libv" || s.Key == "favfirst"))
-            .ToDictionaryAsync(s => s.Key, s => s.Value);
-
-        var likedFirst = settings.TryGetValue("favfirst", out var favfirst) && favfirst == "1";
-        var likedTracks = likedFirst
-            ? await _context.TrackLikes
-                .AsNoTracking()
-                .Where(l => l.UserId == userId && l.Track != null
-                    && l.Track.Visibility == TrackVisibility.Public
-                    && l.Track.Uploader!.ArtistProfile != null
-                    && l.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)
-                .OrderByDescending(l => l.LikedAt)
-                .Select(l => new LikedTrackViewModel
-                {
-                    Id = l.Track!.Id,
-                    Title = l.Track.Title,
-                    ArtistName = l.Track.Uploader!.ArtistProfile!.StageName,
-                    HasCover = l.Track.CoverImagePath != null
-                })
-                .ToListAsync()
-            : new List<LikedTrackViewModel>();
-
-        var model = new LibraryViewModel
-        {
-            Playlists = playlists,
-            Liked = likedTracks,
-            Grid = settings.TryGetValue("libv", out var view) && view == "0",
-            LikedFirst = likedFirst
-        };
-
-        return View(model);
-    }
+    // Keep the old URL working while the dedicated Library page owns the list.
+    public IActionResult Index() => RedirectToAction("Index", "Library");
 
     // READ (one) with its tracks
     public async Task<IActionResult> Details(int? id)

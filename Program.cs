@@ -187,6 +187,7 @@ builder.Services.AddControllersWithViews(options =>
 });
 
 builder.Services.AddScoped<UserSettingsService>();
+builder.Services.AddScoped<LibraryService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<DedicationService>();
 builder.Services.AddScoped<TrackMetadataService>();

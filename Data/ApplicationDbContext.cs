@@ -1,4 +1,5 @@
 ﻿using IskolarTunes.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<Track> Tracks => Set<Track>();
     public DbSet<Playlist> Playlists => Set<Playlist>();
+    public DbSet<Folder> Folders => Set<Folder>();
     public DbSet<PlaylistTrack> PlaylistTracks => Set<PlaylistTrack>();
     public DbSet<TrackLike> TrackLikes { get; set; }
     public DbSet<TrackPlay> TrackPlays { get; set; }
@@ -29,6 +31,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<IdentityUserLogin<string>>(entity =>
+        {
+            entity.Property(login => login.LoginProvider).HasMaxLength(128);
+            entity.Property(login => login.ProviderKey).HasMaxLength(128);
+        });
+
+        builder.Entity<IdentityUserToken<string>>(entity =>
+        {
+            entity.Property(token => token.LoginProvider).HasMaxLength(128);
+            entity.Property(token => token.Name).HasMaxLength(128);
+        });
 
         builder.Entity<ApplicationUser>()
             .Property(u => u.PublicFields)
@@ -166,6 +180,21 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .WithMany()
             .HasForeignKey(p => p.OwnerId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<Folder>(e =>
+        {
+            e.HasIndex(folder => folder.OwnerId);
+            e.HasOne(folder => folder.Owner)
+                .WithMany()
+                .HasForeignKey(folder => folder.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Playlist>()
+            .HasOne(playlist => playlist.Folder)
+            .WithMany(folder => folder.Playlists)
+            .HasForeignKey(playlist => playlist.FolderId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.Entity<Dedication>(e =>
         {
