@@ -74,7 +74,7 @@ Rules for wording:
 **Configured local database, checked 2026-11-30:** migrations through `20261130083542_AddAdminConsole` are applied; `20261130104520_ExpandUserCollegeDepartment` is Pending. This is the configured local database only; do not assume another environment has the same migration state. No migration was applied during this roadmap update.
 
 ### Not built on `develop` yet (remaining work in section 7)
-- Follows, notifications, listener profile page, search results page and catalogues page.
+- Follows, notifications, listener profile page and catalogues page.
 - Journey player and player panel.
 - Explicit-content behavior and listening-activity behavior (the `expl` and `actv` settings remain "Coming soon").
 - Full responsive/accessibility pass and final release walkthrough.
@@ -164,7 +164,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [~] | `feature/artist-settings` (follow-request enforcement remains) | Should | artist-studio |
 | [x] | `feature/persistent-player` | Must | none |
 | [x] | `feature/library` | Must | none (folders included) |
-| [ ] | `feature/search-results` | Must | track-metadata |
+| [x] | `feature/search-results` | Must | track-metadata |
 | [x] | `feature/collections` | Must | track-metadata |
 | [ ] | `feature/journey-player` | Should | persistent-player |
 | [ ] | `feature/follows` | Should | artist-accounts, artist-settings |
@@ -179,7 +179,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [ ] | `feature/tests` | Should | all features |
 | [ ] | `release/final` | Must | everything |
 
-**Recommended next sequence from this snapshot:** complete `feature/follows` after artist settings so follow requests enforce `allowfollows`. The persistent player, library, and collections are integrated; `feature/search-results` remains and can proceed once its listed dependencies are met. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `notifications` after both `follows` and `dedications`; `listener-profile` after `follows`; `listening-activity` after `persistent-player` (and reuse Recents from collections). Do `ui-polish`, `tests`, and `release/final` after feature work.
+**Recommended next sequence from this snapshot:** complete `feature/follows` after artist settings so follow requests enforce `allowfollows`. The persistent player, library, search results, and collections are integrated. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `notifications` after both `follows` and `dedications`; `listener-profile` after `follows`; `listening-activity` after `persistent-player` (and reuse Recents from collections). Do `ui-polish`, `tests`, and `release/final` after feature work.
 
 ---
 
@@ -356,8 +356,9 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 #### `feature/search-results`
 **Goal:** the results page for the header search. **FSD:** SCR-04 (FS-SRCH-01 to FS-SRCH-06), US-035 to US-039. **Guide:** PG-05.
 - Route `GET /search?q=&type=all|songs|albums|artists|playlists|genres`. Change the header search form to point here. Keep `/tracks?search=` working (redirect). Typing updates results (debounce 250 ms); clearing the box returns to Discover.
+- Search history: when the header search receives focus, show the three most recent distinct queries and a fourth "See all history" link to `/search/history`. Store history in this browser only. Selecting a history item searches for that query; every item on the history page is a clickable link to its results.
 - Matching is case-insensitive. Use `EF.Functions.Like` and **escape `%` and `_`**. Songs: title, artist, college, genre, release type (public only, by plays, max 50). Artists: stage name, college (approved only). Releases and playlists: name and creator (public playlists only). Genres: name.
-- Header "Results for “query”" with "n results". Chips: "All", "Songs", "Albums & releases", "Artists", "Playlists", "Genres". On All, a **"TOP MATCH"** card: first song (button "Play"), else artist ("Open"), else release.
+- Header "Results for “query”" with "n results". Chips: "All", "Songs", "Albums & releases", "Artists", "Playlists", "Genres". Add a sort filter with "Most played", "Newest" and "A–Z" options that sorts each result section. On All, a **"TOP MATCH"** card: first song (button "Play"), else artist ("Open"), else release.
 - Sections hide when empty or filtered out. Song rows reuse the shared `_TrackRow` partial. No results: "No results for “query”", "Check your spelling, or try a title, artist, college, genre, or release type." and a "Browse catalogues" pill.
 
 #### `feature/collections`

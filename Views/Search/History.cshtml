@@ -1,0 +1,20 @@
+@{
+    ViewData["Title"] = "Search history";
+}
+<section class="it-search-page it-search-history-page" aria-labelledby="searchHistoryTitle" id="itSearchHistoryPage">
+    <header class="it-search-heading it-search-history-heading">
+        <div>
+            <p class="it-search-history-kicker">Your library</p>
+            <h1 id="searchHistoryTitle">Search history</h1>
+            <p>Pick up where you left off. Choose any search to run it again.</p>
+        </div>
+        <div class="it-search-history-heading-actions">
+            <span id="itSearchHistoryCount" class="it-search-history-count" aria-live="polite"></span>
+            <a class="it-search-filter" asp-controller="Home" asp-action="Index">Back to Discover</a>
+        </div>
+    </header>
+    <section class="it-search-history-surface" aria-label="Saved searches">
+        <ol id="itSearchHistoryAll" class="it-search-history-full" aria-live="polite"></ol>
+        <p id="itSearchHistoryEmpty" class="it-search-empty" hidden>No searches yet. Your recent searches will appear here.</p>
+    </section>
+</section>

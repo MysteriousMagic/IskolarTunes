@@ -46,6 +46,7 @@ public class MediaController : Controller
         return ServeFile(fileName, "profile-photos");
     }
 
+    [AllowAnonymous]
     [HttpGet("media/cover/{id:int}")]
     public async Task<IActionResult> Cover(int id)
     {

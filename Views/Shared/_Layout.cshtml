@@ -30,7 +30,7 @@
         })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -60,10 +60,15 @@
                     <a class="it-tab@(Active("library"))" id="itLibraryLink" data-favorite-count-url="@(User.Identity?.IsAuthenticated == true ? Url.Action("FavoriteCount", "Tracks") : "")" data-nav="true" aria-current="@Current("library")" asp-area="" asp-controller="Library" asp-action="Index">Library</a>
                 </nav>
 
-                <form class="it-search ms-lg-auto" role="search" data-nav="true" asp-area="" asp-controller="Tracks" asp-action="Index" method="get">
-                    <svg class="it-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.3-4.3"></path></svg>
-                    <input type="search" name="search" aria-label="Search" placeholder="Search songs, artists" />
-                </form>
+                <div class="it-search-wrap ms-lg-auto">
+                    <form id="itSearchForm" class="it-search" role="search" asp-area="" asp-controller="Search" asp-action="Index" method="get">
+                        <input id="itSearchInput" type="search" name="q" aria-label="Search" aria-controls="itSearchHistory" aria-expanded="false" autocomplete="off" placeholder="Search songs, artists, releases" />
+                        <button class="it-search-submit" type="submit" aria-label="Search">
+                            <svg class="it-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.3-4.3"></path></svg>
+                        </button>
+                    </form>
+                    <div id="itSearchHistory" class="it-search-history" role="list" aria-label="Recent searches" hidden></div>
+                </div>
 
                 <div class="it-actions">
                     <a class="it-pill it-pill-ghost" data-nav="true" asp-area="" asp-controller="Tracks" asp-action="Index">Browse catalogues</a>
@@ -149,6 +154,7 @@
     <script src="~/js/session.js" asp-append-version="true"></script>
     <script src="~/js/player.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/search.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

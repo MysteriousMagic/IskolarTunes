@@ -55,50 +55,25 @@ namespace IskolarTunes.Controllers
             }
 
             var prefs = await _settings.GetAllAsync(userId!);
-            var weeklyPlays = _context.TrackPlays.AsNoTracking()
-                .Where(play => play.PlayedAt >= since)
-                .GroupBy(play => play.TrackId)
-                .Select(group => new { TrackId = group.Key, Count = group.Count() });
-            var likeCounts = await _context.TrackLikes.AsNoTracking()
-                .GroupBy(like => like.TrackId)
-                .Select(group => new { TrackId = group.Key, Count = group.Count() })
-                .ToDictionaryAsync(group => group.TrackId, group => group.Count);
-
-            var ranked = await (
-                from track in all
-                join plays in weeklyPlays on track.Id equals plays.TrackId
-                select new HomeTrackViewModel
-                {
-                    Id = track.Id,
-                    Title = track.Title,
-                    ArtistId = track.UploaderId,
-                    ArtistName = track.Uploader!.ArtistProfile!.StageName,
-                    College = track.College,
-                    Genre = track.Genre,
-                    HasCover = track.CoverImagePath != null,
-                    WeeklyPlays = plays.Count,
-                    LikedByMe = track.Likes.Any(like => like.UserId == userId)
-                })
+            var ranked = await Project(
+                all.Where(track => track.Plays.Any(play => play.PlayedAt >= since)),
+                userId,
+                since)
                 .ToListAsync();
-
-            foreach (var track in ranked)
-            {
-                track.LikeCount = likeCounts.GetValueOrDefault(track.Id);
-            }
-
             ranked = ranked
                 .OrderByDescending(track => track.WeeklyPlays)
                 .ThenByDescending(track => track.LikeCount)
+                .ThenBy(track => track.Id)
                 .ToList();
 
             if (prefs["fair"] == "1")
             {
-                // Fair Rotation: each artist appears once, and the order rotates every day.
+                // Fair Rotation: select each artist's top track, then rotate the artists daily.
                 var day = DateTime.UtcNow.ToString("yyyyMMdd");
                 vm.Trending = ranked
-                    .GroupBy(x => x.ArtistId)
-                    .Select(g => g.First())
-                    .OrderBy(x => StableHash(x.ArtistId + day))
+                    .GroupBy(track => track.ArtistId)
+                    .Select(group => group.First())
+                    .OrderBy(track => StableHash(track.ArtistId + day))
                     .Take(5)
                     .ToList();
             }

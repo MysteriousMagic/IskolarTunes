@@ -703,6 +703,8 @@ partial class _20261201124440_AddLibraryContents
 
                 b.HasIndex("UserId");
 
+                b.HasIndex("PlayedAt", "TrackId");
+
                 b.HasIndex("TrackId", "PlayedAt");
 
                 b.ToTable("TrackPlays");

@@ -34,8 +34,8 @@ partial class _20261201072943_AddLibraryFolders
                     .HasColumnType("int");
 
                 b.Property<string>("Bio")
-                    .HasMaxLength(300)
-                    .HasColumnType("nvarchar(300)");
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
 
                 b.Property<DateOnly?>("Birthdate")
                     .HasColumnType("date");
@@ -142,6 +142,10 @@ partial class _20261201072943_AddLibraryFolders
 
                 b.Property<bool>("IsVerified")
                     .HasColumnType("bit");
+
+                b.Property<string>("ProfilePhotoPath")
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
 
                 b.Property<string>("ReviewNote")
                     .HasMaxLength(300)
@@ -609,6 +613,8 @@ partial class _20261201072943_AddLibraryFolders
                 b.HasKey("Id");
 
                 b.HasIndex("UserId");
+
+                b.HasIndex("PlayedAt", "TrackId");
 
                 b.HasIndex("TrackId", "PlayedAt");
 

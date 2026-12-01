@@ -140,9 +140,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(l => l.UserId)
             .OnDelete(DeleteBehavior.NoAction);
 
-        // Index for fast "plays in the last 7 days" queries
+        // Track-first supports per-track history queries; date-first supports the weekly ranking range.
         builder.Entity<TrackPlay>()
             .HasIndex(p => new { p.TrackId, p.PlayedAt });
+
+        builder.Entity<TrackPlay>()
+            .HasIndex(p => new { p.PlayedAt, p.TrackId });
 
         builder.Entity<TrackPlay>()
             .HasOne(p => p.Track)
