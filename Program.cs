@@ -200,6 +200,9 @@ builder.Services.AddScoped<DedicationService>();
 builder.Services.AddScoped<TrackMetadataService>();
 builder.Services.AddScoped<TrackUploadService>();
 builder.Services.AddScoped<ArtistAccountService>();
+builder.Services.AddScoped<AdminManagementService>();
+builder.Services.AddScoped<AdminContentService>();
+builder.Services.AddScoped<AdminAccountTransferService>();
 builder.Services.AddScoped<DatabaseSeeder>();
 builder.Services.AddScoped<IAuthorizationHandler, ApprovedArtistHandler>();
 builder.Services.AddAuthorization(options =>

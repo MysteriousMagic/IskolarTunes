@@ -20,6 +20,7 @@ public class Release
 
     public int Year { get; set; } = DateTime.UtcNow.Year;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? AdminDeletedAt { get; set; }
 
     public ICollection<Track> Tracks { get; set; } = new List<Track>();
 }

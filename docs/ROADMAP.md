@@ -157,6 +157,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [~] | `feature/track-metadata` (foundation merged; downstream consumers remain) | Must | none |
 | [x] | `feature/artist-accounts` | Must | track-metadata |
 | [~] | `feature/admin-console` (success alert differs from specified toast) | Must | artist-accounts |
+| [ ] | `feature/admin-page` (user-defined expansion beyond FSD OI-14) | Should | admin-console, artist-accounts, track-metadata, library, collections, dedications |
 | [x] | `feature/seed-data` | Must | track-metadata, artist-accounts |
 | [x] | `feature/external-login` | Should | none |
 | [x] | `feature/artist-studio` | Must | artist-accounts, track-metadata, upload-form-v2 |
@@ -179,7 +180,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [ ] | `feature/tests` | Should | all features |
 | [ ] | `release/final` | Must | everything |
 
-**Recommended next sequence from this snapshot:** complete `feature/follows` after artist settings so follow requests enforce `allowfollows`. The persistent player, library, search results, and collections are integrated. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `notifications` after both `follows` and `dedications`; `listener-profile` after `follows`; `listening-activity` after `persistent-player` (and reuse Recents from collections). Do `ui-polish`, `tests`, and `release/final` after feature work.
+**Recommended next sequence from this snapshot:** the user-directed `feature/admin-page` is in progress after its dependencies (`admin-console`, `artist-accounts`, `track-metadata`, `library`, `collections`, and `dedications`). Afterward, complete `feature/follows` after artist settings so follow requests enforce `allowfollows`. The persistent player, library, search results, and collections are integrated. Then follow the explicit edges: `journey-player` after `persistent-player`; `catalogues` after `collections`; `notifications` after both `follows` and `dedications`; `listener-profile` after `follows`; `listening-activity` after `persistent-player` (and reuse Recents from collections). Do `ui-polish`, `tests`, and `release/final` after feature work.
 
 ---
 
@@ -255,6 +256,28 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 **Done when**
 - An admin approves a pending artist and that artist can then publish.
 - A takedown hides the track from all listener queries.
+
+#### `feature/admin-page`
+**Goal:** extend the existing admin console to manage listener and artist accounts and user-generated content. **FSD:** Existing moderation remains governed by OI-14; the expanded management requirements are user-defined and have no FSD wording.
+
+**Status:** Implementation is in progress on `feature/admin-page`, created from `develop` at `9f542d6` (2026-12-01). Account controls, content listing/search/edit/archive/restore, transactional ownership/history transfer, audit records, focused tests, and migration artifacts are present on this uncommitted branch. Build and automated regression checks pass; separate SQL Server migration validation and the Samsung Internet walkthrough remain.
+
+**Database:** Migration `20261201183208_AddAdminPageManagement` and `Data/Migrations/Scripts/AddAdminPageManagement.sql` were generated for this branch. The script is guarded by `__EFMigrationsHistory` and was not applied to any database.
+
+**Scope and data**
+- Account list/search and detail views support suspension/reactivation, reversible archive/restore, and Listener/Artist role changes. Admin-role changes are excluded. Archived or suspended accounts cannot sign in, and their public content is hidden until reactivated/restored. Protect the current admin from self-lockout and prevent removal/archive of the last admin.
+- Archive accounts instead of physically deleting Identity rows. Add explicit account state and soft-delete timestamps for tracks, releases, playlists, folders, and dedications; preserve linked history and allow admin restore. User suspension/archive hides owned public content without changing its prior visibility state.
+- Admins can edit validated user-facing metadata and moderation state for tracks, releases, playlists, folders, and dedications. Audio files, credentials, rights-confirmation records, primary keys, and original creation timestamps are not editable through admin forms.
+- An archived account's owned content and activity/history can be transferred to another active owner. Artist-owned tracks and releases require an existing or newly created Artist profile; new profiles remain Pending until approved. Preserve original timestamps and history, merge duplicate likes/saved items deterministically, and do not transfer credentials, security data, or personal settings.
+- Retain the existing artist approval and report-resolution workflows and their FSD wording. Add management routes under `/admin/users` and `/admin/content`; all writes require anti-forgery validation, server-side validation, authorization, and transaction-safe ownership/activity transfer.
+- Add one migration for the admin account/content state. Do not apply it automatically; provide a SQL script for review and execution in SSMS 22 when requested.
+
+**Done when**
+- Admins can search and manage accounts, preserve Admin-role protections, and restore archived accounts.
+- Suspended and archived users cannot sign in and their public content is hidden; reactivation/restoration makes eligible content visible again.
+- Admins can edit, soft-delete, restore, and transfer the specified content and history without losing timestamps, attribution, or report records.
+- Listener and artist pages consistently exclude archived content and content owned by suspended or archived accounts.
+- Automated tests cover role protections, archive/restore, metadata validation, soft-delete filtering, and transfer conflict handling; the app builds and existing behavior remains intact.
 
 #### `feature/seed-data`
 **Goal:** a repeatable database for demos and for the admin account. **Guide:** section 3.5.
@@ -524,3 +547,4 @@ Everything the generic polish spec asks for, once the pages it covers exist:
 | 2026-11-29 | First version: snapshot of `develop`, 23 branches, conventions, open decisions | Claude |
 | 2026-11-30 | `feature/dedications` and `feature/ui-polish-1` implemented and marked done; conventions updated with the AJAX session-expiry pattern; open decision #3 flagged for revisit | Claude |
 | 2026-11-30 | Reconciled with `develop` at `ee15634`: marked merged foundations, documented the TrackGenre integration gap and local pending migration, corrected CSP/dedication status, and added the remaining dependency-aware order | Copilot |
+| 2026-12-01 | Added the user-defined `feature/admin-page` scope for account controls, content management, reversible archives, and ownership/history transfer | Copilot |

@@ -1,6 +1,8 @@
 using System.Data;
+using System.Security.Claims;
 using IskolarTunes.Data;
 using IskolarTunes.Models;
+using IskolarTunes.Services;
 using IskolarTunes.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,14 +15,100 @@ namespace IskolarTunes.Controllers;
 public sealed class AdminController : Controller
 {
     private readonly ApplicationDbContext _db;
+    private readonly AdminManagementService _management;
+    private readonly AdminContentService _content;
+    private readonly AdminAccountTransferService _transfers;
 
-    public AdminController(ApplicationDbContext db) => _db = db;
+    public AdminController(
+        ApplicationDbContext db,
+        AdminManagementService management,
+        AdminContentService content,
+        AdminAccountTransferService transfers)
+    {
+        _db = db;
+        _management = management;
+        _content = content;
+        _transfers = transfers;
+    }
+
+    [HttpGet("users")]
+    public async Task<IActionResult> Users(string? search, CancellationToken cancellationToken)
+    {
+        return View(await _management.GetUsersAsync(search, cancellationToken));
+    }
+
+    [HttpPost("users/update"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateUser(AdminUserUpdateViewModel input, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "The account changes were invalid.";
+            return RedirectToAction(nameof(Users), new { search = input.Search });
+        }
+
+        var actingAdminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(actingAdminId)) return Challenge();
+
+        var error = await _management.UpdateUserAsync(input, actingAdminId, cancellationToken);
+        TempData[error == null ? "Success" : "Error"] = error ?? "Account changes saved.";
+        return RedirectToAction(nameof(Users), new { search = input.Search });
+    }
+
+    [HttpPost("users/transfer"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> TransferAccount(AdminAccountTransferViewModel input, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Choose a source and destination account.";
+            return RedirectToAction(nameof(Users));
+        }
+
+        var initiatedBy = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(initiatedBy)) return Challenge();
+        var error = await _transfers.TransferAsync(input, initiatedBy, cancellationToken);
+        TempData[error == null ? "Success" : "Error"] = error ?? "Account content and history transferred.";
+        return RedirectToAction(nameof(Users));
+    }
+
+    [HttpGet("content")]
+    public async Task<IActionResult> Content(string? type, bool includeDeleted, string? search, CancellationToken cancellationToken)
+    {
+        return View(await _content.GetContentAsync(type, includeDeleted, search, cancellationToken));
+    }
+
+    [HttpPost("content/update"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateContent(AdminContentEditViewModel input, CancellationToken cancellationToken)
+    {
+        var error = ModelState.IsValid
+            ? await _content.UpdateAsync(input, cancellationToken)
+            : "The content changes were invalid.";
+        TempData[error == null ? "Success" : "Error"] = error ?? "Content changes saved.";
+        return RedirectToAction(nameof(Content), new { type = input.Type });
+    }
+
+    [HttpPost("content/delete"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteContent(string? type, int id, CancellationToken cancellationToken)
+    {
+        var error = await _content.SetDeletedAsync(type, id, true, cancellationToken);
+        TempData[error == null ? "Success" : "Error"] = error ?? "Content archived. It can be restored by an admin.";
+        return RedirectToAction(nameof(Content), new { type });
+    }
+
+    [HttpPost("content/restore"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> RestoreContent(string? type, int id, CancellationToken cancellationToken)
+    {
+        var error = await _content.SetDeletedAsync(type, id, false, cancellationToken);
+        TempData[error == null ? "Success" : "Error"] = error ?? "Content restored.";
+        return RedirectToAction(nameof(Content), new { type, includeDeleted = true });
+    }
 
     [HttpGet("artists")]
     public async Task<IActionResult> Artists()
     {
-        var artists = await _db.ArtistProfiles.AsNoTracking()
-            .Where(profile => profile.Status == ArtistStatus.Pending)
+        var artists = await _db.ArtistProfiles.AsNoTracking().IgnoreQueryFilters()
+            .Where(profile => profile.Status == ArtistStatus.Pending
+                && profile.User.AdminSuspendedAt == null
+                && profile.User.AdminArchivedAt == null)
             .OrderBy(profile => profile.CreatedAt)
             .Select(profile => new PendingArtistViewModel
             {
@@ -76,7 +164,7 @@ public sealed class AdminController : Controller
     [HttpGet("reports")]
     public async Task<IActionResult> Reports()
     {
-        var takedownReports = await _db.TakedownReports.AsNoTracking()
+        var takedownReports = await _db.TakedownReports.AsNoTracking().IgnoreQueryFilters()
             .Include(report => report.Track)
                 .ThenInclude(track => track!.Uploader)
                     .ThenInclude(user => user!.ArtistProfile)
@@ -85,7 +173,7 @@ public sealed class AdminController : Controller
             .Take(200)
             .ToListAsync();
 
-        var dedicationReports = await _db.DedicationReports.AsNoTracking()
+        var dedicationReports = await _db.DedicationReports.AsNoTracking().IgnoreQueryFilters()
             .Include(report => report.Dedication)
                 .ThenInclude(dedication => dedication!.Track)
             .Include(report => report.Reporter)
@@ -115,7 +203,7 @@ public sealed class AdminController : Controller
 
         if (reportType == "track")
         {
-            var report = await _db.TakedownReports
+            var report = await _db.TakedownReports.IgnoreQueryFilters()
                 .Include(item => item.Track)
                 .SingleOrDefaultAsync(item => item.Id == id);
             if (report == null) return NotFound();
@@ -135,7 +223,7 @@ public sealed class AdminController : Controller
         }
         else if (reportType == "dedication")
         {
-            var report = await _db.DedicationReports
+            var report = await _db.DedicationReports.IgnoreQueryFilters()
                 .Include(item => item.Dedication)
                     .ThenInclude(dedication => dedication!.Track)
                 .SingleOrDefaultAsync(item => item.Id == id);

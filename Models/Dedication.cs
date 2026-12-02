@@ -24,6 +24,7 @@ public class Dedication
     public string Message { get; set; } = string.Empty;
 
     public bool IsHidden { get; set; }
+    public DateTime? AdminDeletedAt { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

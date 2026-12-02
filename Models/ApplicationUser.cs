@@ -7,6 +7,8 @@ public class ApplicationUser : IdentityUser
 {
     public string FullName { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? AdminSuspendedAt { get; set; }
+    public DateTime? AdminArchivedAt { get; set; }
 
     [StringLength(100)]
     public string? College { get; set; }

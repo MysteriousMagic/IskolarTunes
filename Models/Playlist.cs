@@ -15,6 +15,7 @@ public class Playlist
     public bool IsPublic { get; set; } = true;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? AdminDeletedAt { get; set; }
 
     [Required]
     public string OwnerId { get; set; } = string.Empty;

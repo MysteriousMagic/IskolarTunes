@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201124440_AddLibraryContents";
+    public override string LastMigrationId => "20261201183208_AddAdminPageManagement";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,43 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+        modelBuilder.Entity("IskolarTunes.Models.AdminAccountTransfer", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("DestinationUserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("DetailsJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("InitiatedByUserId")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<string>("SourceUserId")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DestinationUserId", "CreatedAt");
+
+                b.HasIndex("SourceUserId", "CreatedAt");
+
+                b.ToTable("AdminAccountTransfers");
+            });
+
         modelBuilder.Entity("IskolarTunes.Models.ApplicationUser", b =>
             {
                 b.Property<string>("Id")
@@ -34,6 +71,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("AccessFailedCount")
                     .HasColumnType("int");
+
+                b.Property<DateTime?>("AdminArchivedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime?>("AdminSuspendedAt")
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("Bio")
                     .HasMaxLength(500)
@@ -185,6 +228,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
+                b.Property<DateTime?>("AdminDeletedAt")
+                    .HasColumnType("datetime2");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
 
@@ -267,6 +313,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime?>("AdminDeletedAt")
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
@@ -405,6 +454,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
+                b.Property<DateTime?>("AdminDeletedAt")
+                    .HasColumnType("datetime2");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
 
@@ -464,6 +516,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime?>("AdminDeletedAt")
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
@@ -539,6 +594,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime?>("AdminDeletedAt")
+                    .HasColumnType("datetime2");
 
                 b.Property<string>("AudioFilePath")
                     .IsRequired()

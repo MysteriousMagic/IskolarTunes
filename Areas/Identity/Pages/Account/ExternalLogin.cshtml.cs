@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using IskolarTunes.Data;
@@ -169,7 +170,7 @@ public class ExternalLoginModel : PageModel
         if (string.IsNullOrWhiteSpace(email))
             return RedirectToEntryPage(isArtist, "This provider did not supply an email address. Please use another sign-in method.", isRegistration);
 
-        if (await _userManager.FindByEmailAsync(email) is not null)
+        if (await EmailAlreadyInUseAsync(email))
             return RedirectToEntryPage(isArtist,
                 "An account already uses this email. Sign in first, then link the provider in Settings > Security > Manage.",
                 isRegistration);
@@ -239,7 +240,7 @@ public class ExternalLoginModel : PageModel
 
         if (ModelState.IsValid && verifiedEmail is not null)
         {
-            if (await _userManager.FindByEmailAsync(verifiedEmail) is not null)
+            if (await EmailAlreadyInUseAsync(verifiedEmail))
             {
                 ModelState.AddModelError(string.Empty, "An account already uses this email. Sign in first, then link the provider in Settings > Security > Manage.");
             }
@@ -314,6 +315,13 @@ public class ExternalLoginModel : PageModel
         ProviderDisplayName = info.ProviderDisplayName;
         ReturnUrl = returnUrl;
         return Page();
+    }
+
+    private Task<bool> EmailAlreadyInUseAsync(string email)
+    {
+        var normalizedEmail = _userManager.NormalizeEmail(email);
+        return _db.Users.IgnoreQueryFilters()
+            .AnyAsync(user => user.NormalizedEmail == normalizedEmail, HttpContext.RequestAborted);
     }
 
     private static bool IsValidArtistCollege(string? college) =>

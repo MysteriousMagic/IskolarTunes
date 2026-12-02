@@ -25,6 +25,7 @@ public class Track
     public string College { get; set; } = Colleges.Other;
 
     public TrackVisibility Visibility { get; set; } = TrackVisibility.Public;
+    public DateTime? AdminDeletedAt { get; set; }
     public bool IsExplicit { get; set; }
     public int DurationSeconds { get; set; }
 

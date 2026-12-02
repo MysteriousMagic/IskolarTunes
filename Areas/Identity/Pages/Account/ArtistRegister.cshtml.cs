@@ -93,6 +93,14 @@ public class ArtistRegisterModel : PageModel
 
         if (!ModelState.IsValid) return Page();
 
+        var normalizedEmail = _userManager.NormalizeEmail(Input.Email);
+        if (await _db.Users.IgnoreQueryFilters()
+            .AnyAsync(user => user.NormalizedEmail == normalizedEmail, HttpContext.RequestAborted))
+        {
+            ModelState.AddModelError(nameof(Input.Email), "An account already uses this email.");
+            return Page();
+        }
+
         await using var transaction = await _db.Database.BeginTransactionAsync();
         var user = new ApplicationUser
         {

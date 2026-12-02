@@ -14,6 +14,7 @@ public class Folder
     public ApplicationUser? Owner { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? AdminDeletedAt { get; set; }
 
     public ICollection<Playlist> Playlists { get; set; } = new List<Playlist>();
     public ICollection<FolderItem> Items { get; set; } = new List<FolderItem>();

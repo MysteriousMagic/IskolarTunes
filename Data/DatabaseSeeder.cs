@@ -144,7 +144,7 @@ public sealed class DatabaseSeeder
             return;
         }
 
-        var user = await _users.FindByEmailAsync(email);
+        var user = await FindUserIncludingArchivedAsync(email, cancellationToken);
         if (user != null
             && !await _users.IsInRoleAsync(user, RoleNames.Admin)
             && !await _users.CheckPasswordAsync(user, password))
@@ -177,6 +177,13 @@ public sealed class DatabaseSeeder
         await EnsureUserRolesAsync(user, [RoleNames.Listener, RoleNames.Admin]);
         await transaction.CommitAsync(cancellationToken);
         _logger.LogInformation("Ensured the configured admin account has Admin and Listener roles.");
+    }
+
+    private Task<ApplicationUser?> FindUserIncludingArchivedAsync(string email, CancellationToken cancellationToken)
+    {
+        var normalizedEmail = _users.NormalizeEmail(email);
+        return _db.Users.IgnoreQueryFilters()
+            .SingleOrDefaultAsync(user => user.NormalizedEmail == normalizedEmail, cancellationToken);
     }
 
     private async Task EnsureDevelopmentSamplesAsync(CancellationToken cancellationToken)
@@ -254,7 +261,7 @@ public sealed class DatabaseSeeder
         string college,
         CancellationToken cancellationToken)
     {
-        var user = await _users.FindByEmailAsync(email);
+        var user = await FindUserIncludingArchivedAsync(email, cancellationToken);
         if (user != null)
             return user;
 

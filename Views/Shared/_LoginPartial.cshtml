@@ -25,7 +25,9 @@
             <li><a class="dropdown-item" asp-area="" asp-controller="Settings" asp-action="Index">Settings</a></li>
             @if (User.IsInRole(RoleNames.Admin))
             {
-                <li><a class="dropdown-item" asp-controller="Admin" asp-action="Artists">Admin console</a></li>
+                <li><a class="dropdown-item" asp-controller="Admin" asp-action="Users">Manage accounts</a></li>
+                <li><a class="dropdown-item" asp-controller="Admin" asp-action="Artists">Artist applications</a></li>
+                <li><a class="dropdown-item" asp-controller="Admin" asp-action="Reports">Content reports</a></li>
             }
             @if (appUser != null && await UserManager.IsInRoleAsync(appUser, RoleNames.Artist))
             {

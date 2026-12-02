@@ -30,6 +30,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TrackGenre> TrackGenres => Set<TrackGenre>();
     public DbSet<Release> Releases => Set<Release>();
     public DbSet<ArtistProfile> ArtistProfiles => Set<ArtistProfile>();
+    public DbSet<AdminAccountTransfer> AdminAccountTransfers => Set<AdminAccountTransfer>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -48,11 +49,29 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         });
 
         builder.Entity<ApplicationUser>()
+            .HasQueryFilter(user => user.AdminSuspendedAt == null && user.AdminArchivedAt == null);
+
+        builder.Entity<ApplicationUser>()
             .Property(u => u.PublicFields)
             .HasDefaultValue(ProfileField.FullName | ProfileField.College);
 
+        builder.Entity<AdminAccountTransfer>(entity =>
+        {
+            entity.Property(transfer => transfer.SourceUserId).HasMaxLength(450);
+            entity.Property(transfer => transfer.DestinationUserId).HasMaxLength(450);
+            entity.Property(transfer => transfer.InitiatedByUserId).HasMaxLength(450);
+            entity.Property(transfer => transfer.DetailsJson).HasColumnType("nvarchar(max)");
+            entity.HasIndex(transfer => new { transfer.SourceUserId, transfer.CreatedAt });
+            entity.HasIndex(transfer => new { transfer.DestinationUserId, transfer.CreatedAt });
+        });
+
         builder.Entity<Track>(e =>
         {
+            e.HasQueryFilter(track => track.AdminDeletedAt == null
+                && (track.ReleaseId == null || track.Release == null || track.Release.AdminDeletedAt == null)
+                && track.Uploader != null
+                && track.Uploader.AdminSuspendedAt == null
+                && track.Uploader.AdminArchivedAt == null);
             e.Property(t => t.Visibility).HasDefaultValue(TrackVisibility.Public);
             e.Property(t => t.College).HasDefaultValue(Colleges.Other);
             e.Property(t => t.DurationSeconds).HasDefaultValue(0);
@@ -77,6 +96,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<TrackGenre>(e =>
         {
+            e.HasQueryFilter(item => item.Track != null && item.Track.AdminDeletedAt == null
+                && item.Track.Uploader != null
+                && item.Track.Uploader.AdminSuspendedAt == null
+                && item.Track.Uploader.AdminArchivedAt == null
+                && (item.Track.Release == null || item.Track.Release.AdminDeletedAt == null));
             e.HasKey(tg => new { tg.TrackId, tg.GenreId });
             e.HasOne(tg => tg.Track)
                 .WithMany(t => t.TrackGenres)
@@ -90,6 +114,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<Release>(e =>
         {
+            e.HasQueryFilter(release => release.AdminDeletedAt == null
+                && release.Owner != null
+                && release.Owner.AdminSuspendedAt == null
+                && release.Owner.AdminArchivedAt == null);
             e.HasOne(r => r.Owner)
                 .WithMany()
                 .HasForeignKey(r => r.OwnerId)
@@ -98,6 +126,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<ArtistProfile>(e =>
         {
+            e.HasQueryFilter(profile => profile.User.AdminSuspendedAt == null
+                && profile.User.AdminArchivedAt == null);
             e.Property(profile => profile.StageName)
                 .UseCollation("Latin1_General_100_CI_AS");
             e.Property(profile => profile.ReviewNote).HasMaxLength(300);
@@ -125,6 +155,13 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         // One like per user per track
         builder.Entity<TrackLike>()
+            .HasQueryFilter(like => like.Track != null && like.Track.AdminDeletedAt == null
+                && like.Track.Uploader != null
+                && like.Track.Uploader.AdminSuspendedAt == null
+                && like.Track.Uploader.AdminArchivedAt == null
+                && (like.Track.Release == null || like.Track.Release.AdminDeletedAt == null));
+
+        builder.Entity<TrackLike>()
             .HasIndex(l => new { l.UserId, l.TrackId })
             .IsUnique();
 
@@ -142,6 +179,13 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         // Track-first supports per-track history queries; date-first supports the weekly ranking range.
         builder.Entity<TrackPlay>()
+            .HasQueryFilter(play => play.Track != null && play.Track.AdminDeletedAt == null
+                && play.Track.Uploader != null
+                && play.Track.Uploader.AdminSuspendedAt == null
+                && play.Track.Uploader.AdminArchivedAt == null
+                && (play.Track.Release == null || play.Track.Release.AdminDeletedAt == null));
+
+        builder.Entity<TrackPlay>()
             .HasIndex(p => new { p.TrackId, p.PlayedAt });
 
         builder.Entity<TrackPlay>()
@@ -158,6 +202,17 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .WithMany()
             .HasForeignKey(p => p.UserId)
             .OnDelete(DeleteBehavior.NoAction);
+
+        builder.Entity<PlaylistTrack>()
+            .HasQueryFilter(item => item.Playlist != null && item.Playlist.AdminDeletedAt == null
+                && item.Playlist.Owner != null
+                && item.Playlist.Owner.AdminSuspendedAt == null
+                && item.Playlist.Owner.AdminArchivedAt == null
+                && item.Track != null && item.Track.AdminDeletedAt == null
+                && item.Track.Uploader != null
+                && item.Track.Uploader.AdminSuspendedAt == null
+                && item.Track.Uploader.AdminArchivedAt == null
+                && (item.Track.Release == null || item.Track.Release.AdminDeletedAt == null));
 
         builder.Entity<PlaylistTrack>()
             .HasKey(pt => new { pt.PlaylistId, pt.TrackId });
@@ -182,6 +237,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Entity<Playlist>()
+            .HasQueryFilter(playlist => playlist.AdminDeletedAt == null
+                && playlist.Owner != null
+                && playlist.Owner.AdminSuspendedAt == null
+                && playlist.Owner.AdminArchivedAt == null);
+
+        builder.Entity<Playlist>()
             .HasOne(p => p.Owner)
             .WithMany()
             .HasForeignKey(p => p.OwnerId)
@@ -189,6 +250,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<Folder>(e =>
         {
+            e.HasQueryFilter(folder => folder.AdminDeletedAt == null
+                && folder.Owner != null
+                && folder.Owner.AdminSuspendedAt == null
+                && folder.Owner.AdminArchivedAt == null);
             e.HasIndex(folder => folder.OwnerId);
             e.HasOne(folder => folder.Owner)
                 .WithMany()
@@ -204,6 +269,23 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<FolderItem>(entity =>
         {
+            entity.HasQueryFilter(item => item.Folder != null && item.Folder.AdminDeletedAt == null
+                && item.Folder.Owner != null
+                && item.Folder.Owner.AdminSuspendedAt == null
+                && item.Folder.Owner.AdminArchivedAt == null
+                && (item.Track == null || (item.Track.AdminDeletedAt == null
+                    && item.Track.Uploader != null
+                    && item.Track.Uploader.AdminSuspendedAt == null
+                    && item.Track.Uploader.AdminArchivedAt == null
+                    && (item.Track.Release == null || item.Track.Release.AdminDeletedAt == null)))
+                && (item.Playlist == null || (item.Playlist.AdminDeletedAt == null
+                    && item.Playlist.Owner != null
+                    && item.Playlist.Owner.AdminSuspendedAt == null
+                    && item.Playlist.Owner.AdminArchivedAt == null))
+                && (item.Release == null || (item.Release.AdminDeletedAt == null
+                    && item.Release.Owner != null
+                    && item.Release.Owner.AdminSuspendedAt == null
+                    && item.Release.Owner.AdminArchivedAt == null)));
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_FolderItems_OneTarget",
                 "([TrackId] IS NOT NULL AND [PlaylistId] IS NULL AND [ReleaseId] IS NULL) OR " +
@@ -224,6 +306,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<LibrarySavedRelease>(entity =>
         {
+            entity.HasQueryFilter(item => item.Release != null && item.Release.AdminDeletedAt == null
+                && item.Release.Owner != null
+                && item.Release.Owner.AdminSuspendedAt == null
+                && item.Release.Owner.AdminArchivedAt == null);
             entity.HasKey(item => new { item.UserId, item.ReleaseId });
             entity.HasIndex(item => item.SavedAt);
             entity.HasOne(item => item.User).WithMany().HasForeignKey(item => item.UserId)
@@ -234,6 +320,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<LibrarySavedArtist>(entity =>
         {
+            entity.HasQueryFilter(item => item.ArtistProfile != null
+                && item.ArtistProfile.User.AdminSuspendedAt == null
+                && item.ArtistProfile.User.AdminArchivedAt == null);
             entity.HasKey(item => new { item.UserId, item.ArtistProfileId });
             entity.HasIndex(item => item.SavedAt);
             entity.HasOne(item => item.User).WithMany().HasForeignKey(item => item.UserId)
@@ -244,6 +333,15 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<Dedication>(e =>
         {
+            e.HasQueryFilter(dedication => dedication.AdminDeletedAt == null
+                && (dedication.FromUser == null
+                    || (dedication.FromUser.AdminSuspendedAt == null && dedication.FromUser.AdminArchivedAt == null))
+                && (dedication.Track == null
+                    || (dedication.Track.AdminDeletedAt == null
+                        && (dedication.Track.Release == null || dedication.Track.Release.AdminDeletedAt == null)
+                        && dedication.Track.Uploader != null
+                        && dedication.Track.Uploader.AdminSuspendedAt == null
+                        && dedication.Track.Uploader.AdminArchivedAt == null)));
             e.HasIndex(d => new { d.FromUserId, d.CreatedAt });
 
             e.HasOne(d => d.Track)
@@ -259,6 +357,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<DedicationReport>(e =>
         {
+            e.HasQueryFilter(report => report.Dedication != null && report.Dedication.AdminDeletedAt == null);
             e.Property(r => r.Status).HasDefaultValue(ModerationReportStatus.Open);
             e.HasOne(r => r.Dedication)
                 .WithMany()

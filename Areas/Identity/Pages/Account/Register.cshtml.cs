@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using IskolarTunes.Data;
 
@@ -118,6 +119,14 @@ public class RegisterModel : PageModel
         ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
         if (ModelState.IsValid)
         {
+            var normalizedEmail = _userManager.NormalizeEmail(Input.Email);
+            if (await _db.Users.IgnoreQueryFilters()
+                .AnyAsync(user => user.NormalizedEmail == normalizedEmail, HttpContext.RequestAborted))
+            {
+                ModelState.AddModelError(nameof(Input.Email), "An account already uses this email.");
+                return Page();
+            }
+
             var user = CreateUser();
             user.FullName = Input.FullName;
 
