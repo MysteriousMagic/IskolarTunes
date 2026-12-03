@@ -49,12 +49,6 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script type="text/javascript">
-        new QRCode(document.getElementById("qrCode"), {
-            text: document.getElementById("qrCodeData").getAttribute("data-url"),
-            width: 180,
-            height: 180
-        });
-    </script>
+    <script src="~/lib/qrcodejs/qrcode.min.js"></script>
+    <script src="~/js/qr-init.js" asp-append-version="true"></script>
 }

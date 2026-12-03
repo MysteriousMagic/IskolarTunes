@@ -10,17 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - IskolarTunes Studio</title>
     <link rel="icon" href="~/favicon.ico" sizes="any" />
-    <script>
-        (function () {
-            var theme = 'light';
-            try {
-                var saved = localStorage.getItem('it-theme');
-                if (saved === 'dark' || saved === 'light') theme = saved;
-                else if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark';
-            } catch (e) { }
-            document.documentElement.setAttribute('data-bs-theme', theme);
-        })();
-    </script>
+    <script src="~/js/theme-init.js" asp-append-version="true"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" />

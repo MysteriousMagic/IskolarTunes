@@ -7,21 +7,7 @@
     <link rel="icon" href="~/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="192x192" href="~/images/icon-192.png" />
     <link rel="apple-touch-icon" href="~/images/apple-touch-icon.png" />
-    <script>
-        (function () {
-            var theme = 'light';
-            try {
-                var saved = localStorage.getItem('it-theme');
-                if (saved === 'dark' || saved === 'light') {
-                    theme = saved;
-                } else if (typeof window.matchMedia === 'function'
-                    && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                    theme = 'dark';
-                }
-            } catch (e) { }
-            document.documentElement.setAttribute('data-bs-theme', theme);
-        })();
-    </script>
+    <script src="~/js/theme-init.js" asp-append-version="true"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" />

@@ -73,6 +73,8 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 })
 .AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<ApplicationDbContext>();
+builder.Services.Configure<SecurityStampValidatorOptions>(o =>
+    o.ValidationInterval = TimeSpan.FromMinutes(1));
 
 var externalAuthentication = builder.Services.AddAuthentication();
 var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
@@ -180,7 +182,9 @@ builder.Services.AddRazorPages(options =>
 builder.Services.ConfigureApplicationCookie(o =>
 {
     o.Cookie.HttpOnly = true;
-    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+    ? CookieSecurePolicy.SameAsRequest
+    : CookieSecurePolicy.Always;
     o.Cookie.SameSite = SameSiteMode.Lax;
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
     o.SlidingExpiration = true;
@@ -267,8 +271,11 @@ app.Use(async (context, next) =>
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "strict-origin-when-cross-origin";
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    var scriptSrc = context.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment()
+     ? "'self' 'unsafe-inline'"
+     : "'self'";
     h["Content-Security-Policy"] =
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; " +
+        $"default-src 'self'; script-src {scriptSrc}; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
         "font-src 'self' https://fonts.gstatic.com; " +
         "img-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'self'; " +
