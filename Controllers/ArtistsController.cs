@@ -17,17 +17,20 @@ public class ArtistsController : Controller
     private readonly ProfileService _profiles;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ArtistAccountService _artistAccounts;
+    private readonly SignInManager<ApplicationUser> _signInManager;
 
-    public ArtistsController(
-        ApplicationDbContext context,
+    public ArtistsController
+    (ApplicationDbContext context, 
         ProfileService profiles,
-        UserManager<ApplicationUser> userManager,
-        ArtistAccountService artistAccounts)
+        UserManager<ApplicationUser> userManager, 
+        ArtistAccountService artistAccounts,
+        SignInManager<ApplicationUser> signInManager)
     {
         _context = context;
         _profiles = profiles;
         _userManager = userManager;
         _artistAccounts = artistAccounts;
+        _signInManager = signInManager;
     }
 
     [HttpGet("artists/{id}")]
@@ -172,6 +175,7 @@ public class ArtistsController : Controller
         }
 
         await transaction.CommitAsync();
+        await _signInManager.RefreshSignInAsync(user);   // puts the Artist role into the cookie
         return RedirectToPage("/Account/ArtistPending", new { area = "Identity" });
     }
 

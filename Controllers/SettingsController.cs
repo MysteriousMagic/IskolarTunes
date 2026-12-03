@@ -253,6 +253,21 @@ public class SettingsController : Controller
         {
             try
             {
+                var ownedTrackIds = _db.Tracks.Where(t => t.UploaderId == user.Id).Select(t => t.Id);
+                var ownedReleaseIds = _db.Releases.Where(r => r.OwnerId == user.Id).Select(r => r.Id);
+
+                await _db.FolderItems.Where(i =>
+                        (i.TrackId != null && ownedTrackIds.Contains(i.TrackId.Value))
+                     || (i.ReleaseId != null && ownedReleaseIds.Contains(i.ReleaseId.Value))
+                     || _db.Folders.Any(f => f.Id == i.FolderId && f.OwnerId == user.Id)
+                     || (i.PlaylistId != null && _db.Playlists.Any(p => p.Id == i.PlaylistId && p.OwnerId == user.Id)))
+                    .ExecuteDeleteAsync();
+                await _db.LibrarySavedReleases.Where(s => ownedReleaseIds.Contains(s.ReleaseId)).ExecuteDeleteAsync();
+                await _db.LibrarySavedArtists.Where(s => _db.ArtistProfiles
+                    .Any(p => p.Id == s.ArtistProfileId && p.UserId == user.Id)).ExecuteDeleteAsync();
+                await _db.Playlists.Where(p => p.OwnerId == user.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.FolderId, (int?)null));
+                // ...then the existing likes / plays / dedications / tracks / releases / DeleteAsync...
                 await _db.TrackLikes
                     .Where(like => like.UserId == user.Id)
                     .ExecuteDeleteAsync();

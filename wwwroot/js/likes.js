@@ -33,7 +33,8 @@ document.addEventListener('click', async (e) => {
         if (window.itCheckSessionExpired(res)) return;
         if (!res.ok) throw new Error('Like request failed with status ' + res.status);
 
-        const data = await res.json();
+        const body = await res.json();
+        const data = body && body.data ? body.data : body;
         const count = btn.querySelector('.tt-count');
         if (typeof data.liked !== 'boolean' || !Number.isInteger(data.count) || !count)
             throw new Error('Like response was invalid');

@@ -22,14 +22,14 @@ public class MediaController : Controller
     public async Task<IActionResult> Audio(int id)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var isAdmin = User.IsInRole(RoleNames.Admin);
         var fileName = await _context.Tracks.AsNoTracking()
             .Where(t => t.Id == id && (t.UploaderId == userId
-                || (t.Visibility == TrackVisibility.Public
+                || (t.Visibility != TrackVisibility.Draft
                     && t.Uploader!.ArtistProfile != null
                     && t.Uploader.ArtistProfile.Status == ArtistStatus.Approved)))
             .Select(t => t.AudioFilePath)
             .FirstOrDefaultAsync();
-
         return ServeFile(fileName, "audio");
     }
 
@@ -51,9 +51,10 @@ public class MediaController : Controller
     public async Task<IActionResult> Cover(int id)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var isAdmin = User.IsInRole(RoleNames.Admin);
         var fileName = await _context.Tracks.AsNoTracking()
             .Where(t => t.Id == id && (t.UploaderId == userId
-                || (t.Visibility == TrackVisibility.Public
+                || (t.Visibility != TrackVisibility.Draft
                     && t.Uploader!.ArtistProfile != null
                     && t.Uploader.ArtistProfile.Status == ArtistStatus.Approved)))
             .Select(t => t.CoverImagePath)

@@ -127,7 +127,7 @@
                                     @if (report.Status == ModerationReportStatus.Open)
                                     {
                                         <div class="d-flex flex-wrap gap-2">
-                                            @if (report.Dedication?.Track != null)
+                                            @if (report.Dedication != null)
                                             {
                                                 <form asp-controller="Admin" asp-action="ResolveReport" method="post">
                                                     <input type="hidden" name="reportType" value="dedication" />

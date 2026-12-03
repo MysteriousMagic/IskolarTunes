@@ -51,7 +51,7 @@ public class TracksController : Controller
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userId == null) return Challenge();
-        if (!await _context.Tracks.PublicTracks().AnyAsync(t => t.Id == id)) return NotFound();
+        if (!await _context.Tracks.ViewableTracks().AnyAsync(t => t.Id == id)) return NotFound();
 
         var like = await _context.TrackLikes
             .FirstOrDefaultAsync(l => l.TrackId == id && l.UserId == userId);
@@ -80,7 +80,15 @@ public class TracksController : Controller
         var count = await _context.TrackLikes.CountAsync(l => l.TrackId == id);
         var favoriteCount = await _context.Tracks.PublicTracks()
             .CountAsync(t => t.Likes.Any(l => l.UserId == userId));
-        return Json(new { liked, count, favoriteCount });
+        return Json(new
+        {
+            ok = true,
+            message = "",
+            data = new { liked, count, favoriteCount },
+            liked,
+            count,
+            favoriteCount
+        });
     }
 
     [HttpGet]
@@ -91,7 +99,7 @@ public class TracksController : Controller
 
         var count = await _context.Tracks.PublicTracks()
             .CountAsync(t => t.Likes.Any(l => l.UserId == userId));
-        return Json(new { count });
+        return Json(new { ok = true, message = "", data = new { count }, count });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -104,7 +112,7 @@ public class TracksController : Controller
 
         // Lock this track row so simultaneous play requests for it run one at a time.
         var trackFound = await _context.Tracks
-            .PublicTracks()
+            .ViewableTracks()
             .Where(t => t.Id == id)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.PlayCount, t => t.PlayCount));
 
@@ -156,7 +164,7 @@ public class TracksController : Controller
         if (id == null) return NotFound();
 
         var track = await _context.Tracks
-            .PublicTracks()
+            .ViewableTracks()
             .Include(t => t.Uploader!)
                 .ThenInclude(u => u.ArtistProfile)
             .Include(t => t.Likes)

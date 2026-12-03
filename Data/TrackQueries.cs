@@ -12,4 +12,10 @@ public static class TrackQueries
             && track.Uploader.AdminArchivedAt == null
             && track.Uploader.ArtistProfile != null
             && track.Uploader.ArtistProfile.Status == ArtistStatus.Approved);
+
+    public static IQueryable<Track> ViewableTracks(this IQueryable<Track> tracks) =>
+    tracks.Where(track => (track.Visibility == TrackVisibility.Public || track.Visibility == TrackVisibility.Unlisted)
+        && track.Uploader != null
+        && track.Uploader.ArtistProfile != null
+        && track.Uploader.ArtistProfile.Status == ArtistStatus.Approved);
 }

@@ -247,6 +247,7 @@ public class ExternalLoginModel : PageModel
             else
             {
                 var user = CreateUser();
+                user.EmailConfirmed = true;   // provider already verified this address
                 var displayName = info.Principal.FindFirstValue(ClaimTypes.Name)?.Trim();
                 user.FullName = isArtist
                     ? Input.FullName!.Trim()

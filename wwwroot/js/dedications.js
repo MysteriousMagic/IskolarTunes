@@ -9,25 +9,7 @@
     }
 
     function handleSessionExpiry(response) {
-        var expired = response.status === 401 || response.status === 0;
-        if (response.redirected && response.url) {
-            try {
-                var finalUrl = new URL(response.url, window.location.href);
-                expired = expired || (finalUrl.origin === window.location.origin
-                    && /\/(Identity\/)?Account\/Login\/?$/i.test(finalUrl.pathname));
-            } catch (error) {
-                expired = true;
-            }
-        }
-
-        if (!expired) return false;
-
-        announce('Your session has expired. Please sign in again.');
-        window.setTimeout(function () {
-            window.location.href = '/Identity/Account/Login?ReturnUrl=' +
-                encodeURIComponent(window.location.pathname + window.location.search);
-        }, 1200);
-        return true;
+        return typeof window.itCheckSessionExpired === 'function' && window.itCheckSessionExpired(response);
     }
 
     function dialogsRoot() { return document.getElementById('dedicationDialogs'); }
@@ -37,7 +19,7 @@
         if (!root || !url) return;
 
         try {
-            var res = await fetch(url, { credentials: 'same-origin' });
+            var res = await fetch(url, { credentials: 'same-origin', redirect: 'manual' });
             if (handleSessionExpiry(res)) return;
             if (!res.ok) { announce('Could not load that right now.'); return; }
             root.innerHTML = await res.text();
@@ -146,6 +128,7 @@
             fetch('/dedications/report', {
                 method: 'POST',
                 credentials: 'same-origin',
+                redirect: 'manual',
                 headers: {
                     'RequestVerificationToken': token(dialogForToken),
                     'Content-Type': 'application/x-www-form-urlencoded'
@@ -189,6 +172,7 @@
         fetch(form.action, {
             method: 'POST',
             credentials: 'same-origin',
+            redirect: 'manual',
             headers: { 'RequestVerificationToken': token(form) },
             body: new FormData(form)
         })

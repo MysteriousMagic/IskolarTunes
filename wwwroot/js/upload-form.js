@@ -89,7 +89,7 @@
         const file = audioInput.files?.[0];
         if (!file) return;
         if (titleInput && !titleInput.value.trim()) {
-            titleInput.value = file.name.replace(/\.[^.]+$/, '');
+            titleInput.value = file.name.replace(/\.[^.]+$/, '').slice(0, 80);
         }
         updateAudioMeta(file);
     });
@@ -139,6 +139,12 @@
     form.addEventListener('submit', () => {
         if (submitButton) submitButton.disabled = true;
         if (progress) progress.hidden = false;
+    });
+
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        if (submitButton) submitButton.disabled = false;
+        if (progress) progress.hidden = true;
     });
 
     updateReleaseType();

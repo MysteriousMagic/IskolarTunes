@@ -44,7 +44,9 @@ namespace IskolarTunes.Controllers
             {
                 var shelf = all;
                 if (college != null) shelf = shelf.Where(t => t.College == college);
-                if (genre != null) shelf = shelf.Where(t => t.Genre == genre);
+                if (genre != null)
+                    shelf = shelf.Where(t => t.Genre == genre
+                        || t.TrackGenres.Any(l => l.Genre.Name == genre || l.CustomName == genre));
 
                 vm.Shelf = await Project(shelf.OrderByDescending(t => t.UploadedAt).Take(10), userId, since)
                     .ToListAsync();
@@ -82,14 +84,14 @@ namespace IskolarTunes.Controllers
                 vm.Trending = ranked.Take(5).ToList();
             }
 
-            vm.Genres = await all
-                .Where(t => t.Genre != null && t.Genre != "")
-                .GroupBy(t => t.Genre!)
+            vm.Genres = await _context.TrackGenres.AsNoTracking()
+                .Where(tg => tg.Track.Visibility == TrackVisibility.Public
+                    && tg.Track.Uploader!.ArtistProfile != null
+                    && tg.Track.Uploader.ArtistProfile.Status == ArtistStatus.Approved)
+                .GroupBy(tg => tg.Genre.Name)
                 .Select(g => new HomeGenreViewModel { Name = g.Key, Count = g.Count() })
-                .OrderByDescending(g => g.Count)
-                .ThenBy(g => g.Name)
-                .Take(8)
-                .ToListAsync();
+                .OrderByDescending(g => g.Count).ThenBy(g => g.Name)
+                .Take(8).ToListAsync();
 
             return View(vm);
         }

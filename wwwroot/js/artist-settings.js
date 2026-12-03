@@ -23,6 +23,7 @@
         Array.prototype.forEach.call(root.querySelectorAll('[data-as-link]'), function (row, index) {
             row.querySelectorAll('[data-field]').forEach(function (field) {
                 field.name = 'Profile.Links[' + index + '].' + field.getAttribute('data-field');
+                if (field.getAttribute('data-field') === 'IsPublic') field.value = 'true';
             });
             row.querySelectorAll('input, select').forEach(function (field) {
                 var suffix = field.name.substring(field.name.lastIndexOf('.') + 1);

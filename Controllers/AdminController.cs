@@ -233,13 +233,12 @@ public sealed class AdminController : Controller
                 TempData["Error"] = "This report has already been resolved.";
                 return RedirectToAction(nameof(Reports));
             }
-            if (takeDown && report.Dedication?.Track == null)
+            if (takeDown && report.Dedication == null)
             {
-                TempData["Error"] = "The dedication's track no longer exists; dismiss this report instead.";
+                TempData["Error"] = "The dedication no longer exists; dismiss this report instead.";
                 return RedirectToAction(nameof(Reports));
             }
-
-            if (takeDown) report.Dedication!.Track!.Visibility = TrackVisibility.Draft;
+            if (takeDown) report.Dedication!.IsHidden = true;
             report.Status = status;
         }
         else
