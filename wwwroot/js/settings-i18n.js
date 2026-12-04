@@ -117,7 +117,7 @@
         'Text size': 'Laki ng teksto',
         'Scales text and the whole interface': 'Nililiitan o nilalakihan ang teksto at buong interface',
         'Open Now playing panel automatically': 'Awtomatikong buksan ang Now playing',
-        'Scroll to the Now playing card when a song starts': 'Mag-scroll sa Now playing card kapag nagsimula ang kanta',
+        'Show the Now playing panel when a song starts': 'Ipakita ang Now playing panel kapag nagsimula ang kanta',
 
         // Notifications
         'New releases': 'Mga bagong labas',

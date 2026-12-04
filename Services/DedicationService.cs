@@ -76,6 +76,8 @@ public class DedicationService
                 FromDisplay = d.FromName,
                 TrackId = d.TrackId!.Value,
                 TrackTitle = d.Track!.Title,
+                College = d.Track.College,
+                DurationSeconds = d.Track.DurationSeconds,
                 TrackArtist = d.Track.Uploader!.ArtistProfile!.StageName
             })
             .FirstOrDefaultAsync();

@@ -25,7 +25,7 @@
                 <button type="button" class="it-collection-play" data-play="@firstTrack.Id"
                         data-context-ids="@string.Join(",", firstTrack.QueueTrackIds)"
                         data-title="@firstTrack.Title" data-artist="@firstTrack.ArtistName"
-                        data-genre="@firstTrack.Genre" data-has-cover="@firstTrack.HasCover.ToString().ToLowerInvariant()">Play</button>
+                        data-college="@firstTrack.College" data-duration="@firstTrack.DurationSeconds" data-genre="@firstTrack.Genre" data-has-cover="@firstTrack.HasCover.ToString().ToLowerInvariant()">Play</button>
             }
             else
             {
@@ -129,7 +129,3 @@
 
     <a class="it-collection-back" data-nav="true" asp-controller="Library" asp-action="Index">Back to Library</a>
 </main>
-
-@section Scripts {
-    <script src="~/js/likes.js" asp-append-version="true"></script>
-}

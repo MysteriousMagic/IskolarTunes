@@ -17,6 +17,8 @@ public sealed class LikedTrackViewModel
     public int Id { get; init; }
     public string Title { get; init; } = string.Empty;
     public string ArtistName { get; init; } = string.Empty;
+    public string? College { get; init; }
+    public int DurationSeconds { get; init; }
     public bool HasCover { get; init; }
     public IReadOnlyList<int> QueueTrackIds { get; set; } = [];
 }

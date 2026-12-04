@@ -163,7 +163,6 @@
 
     window.addEventListener('popstate', function () { navigate(window.location.href, { method: 'GET' }, false, 0); });
     window.initPage = function () {
-        if (window.itPlayer && typeof window.itPlayer.updateFromPage === 'function') window.itPlayer.updateFromPage();
         window.dispatchEvent(new Event('it:init-page'));
         refreshFavoriteCount();
     };

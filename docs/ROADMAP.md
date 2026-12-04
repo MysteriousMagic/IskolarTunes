@@ -167,7 +167,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [x] | `feature/library` | Must | none (folders included) |
 | [x] | `feature/search-results` | Must | track-metadata |
 | [x] | `feature/collections` | Must | track-metadata |
-| [ ] | `feature/journey-player` | Should | persistent-player |
+| [x] | `feature/journey-player` | Should | persistent-player |
 | [ ] | `feature/follows` | Should | artist-accounts, artist-settings |
 | [ ] | `feature/catalogues` | Should | track-metadata, collections |
 | [x] | `feature/dedications` | Should | track-metadata (allowded enforcement implemented in artist-settings) |
@@ -393,6 +393,8 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 - Only public tracks, newest or most played first as the kind says. "Recents" uses the user's `TrackPlay` history, distinct tracks, latest first.
 
 #### `feature/journey-player`
+Implemented on the feature branch. Weekly spotlight, persistent queue navigation, accessible stops and track metadata are covered by the player and spotlight regression tests.
+
 **Goal:** the biyahe player and spotlight on Discover. **FSD:** SCR-02 (FS-HOME-01 to FS-HOME-05), US-019 to US-021. **Guide:** PG-03.
 - **Spotlight:** label "ISKOLARTUNES SPOTLIGHT", 44 px title, "artist · college", gold "Play" and outlined "View playlist" (opens the Library), 220 px vinyl that spins only while playing. The spotlight track is the public track with the most plays in the last 7 days (else the newest).
 - **LED display:** amber monospace, capitals. Line 1 "NOW PLAYING ► title" or "PAUSED ► title" (ellipsis if long). Line 2 "artist · college · duration" using the **real college**, not a fixed value.

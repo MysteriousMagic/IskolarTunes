@@ -120,6 +120,8 @@ public sealed class LibraryService
                             Id = like.Track!.Id,
                             Title = like.Track.Title,
                             ArtistName = like.Track.Uploader!.ArtistProfile!.StageName,
+                            College = like.Track.College,
+                            DurationSeconds = like.Track.DurationSeconds,
                             HasCover = like.Track.CoverImagePath != null
                         })
                         .ToListAsync();
@@ -290,6 +292,8 @@ public sealed class LibraryService
                 ReleaseId = item.ReleaseId,
                 ArtistName = item.TrackId != null ? item.Track!.Uploader!.ArtistProfile!.StageName : null,
                 Genre = item.TrackId != null ? item.Track!.Genre : null,
+                College = item.TrackId != null ? item.Track!.College : null,
+                DurationSeconds = item.TrackId != null ? item.Track!.DurationSeconds : 0,
                 HasCover = item.TrackId != null && item.Track!.CoverImagePath != null
             }).ToListAsync();
         var trackQueueIds = items.Where(item => item.TrackId.HasValue)

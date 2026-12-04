@@ -199,7 +199,7 @@
                 {
                     <button type="button" class="it-library-liked-row" data-play="@track.Id"
                             data-context-ids="@string.Join(",", track.QueueTrackIds)"
-                            data-title="@track.Title" data-artist="@track.ArtistName" data-has-cover="@track.HasCover.ToString().ToLowerInvariant()">
+                            data-title="@track.Title" data-artist="@track.ArtistName" data-college="@track.College" data-duration="@track.DurationSeconds" data-liked="1" data-has-cover="@track.HasCover.ToString().ToLowerInvariant()">
                         <span class="it-library-track-art" aria-hidden="true">♪</span>
                         <span><strong>@track.Title</strong><small>@track.ArtistName</small></span>
                         <span class="visually-hidden">Play @track.Title</span>

@@ -233,6 +233,7 @@ public sealed class CollectionService
             ArtistName = track.Uploader!.ArtistProfile!.StageName,
             Album = track.Release != null ? track.Release.Title : string.Empty,
             ReleaseId = track.ReleaseId,
+            College = track.College,
             Genre = track.Genre,
             Plays = track.PlayCount,
             DurationSeconds = track.DurationSeconds,
