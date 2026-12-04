@@ -19,6 +19,7 @@ public class StudioController : Controller
     private readonly TrackMetadataService _trackMetadata;
     private readonly TrackUploadService _trackUploads;
     private readonly UserSettingsService _userSettings;
+    private readonly NotificationService _notifications;
     private readonly IWebHostEnvironment _env;
     private readonly ILogger<StudioController> _logger;
     private readonly long _maxAudioBytes;
@@ -33,6 +34,7 @@ public class StudioController : Controller
         TrackMetadataService trackMetadata,
         TrackUploadService trackUploads,
         UserSettingsService userSettings,
+        NotificationService notifications,
         IWebHostEnvironment env,
         IConfiguration configuration,
         ILogger<StudioController> logger)
@@ -43,6 +45,7 @@ public class StudioController : Controller
         _trackMetadata = trackMetadata;
         _trackUploads = trackUploads;
         _userSettings = userSettings;
+        _notifications = notifications;
         _env = env;
         _logger = logger;
         _maxAudioBytes = configuration.GetValue<long?>("Uploads:MaxBytes") ?? 30 * 1024 * 1024;
@@ -150,12 +153,24 @@ public class StudioController : Controller
         {
             if (pending) return Forbid();
             track.Visibility = TrackVisibility.Public;
-            track.FirstPublishedAt ??= DateTime.UtcNow;
         }
 
-        await _context.SaveChangesAsync();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await SaveTrackAndPublicationAsync(track);
+        await transaction.CommitAsync();
         TempData["Success"] = track.Visibility == TrackVisibility.Public ? "Track published." : "Track hidden.";
         return RedirectToAction(nameof(Tracks));
+    }
+
+    // The surrounding upload/edit transaction includes the first-publication claim and its notifications.
+    private async Task SaveTrackAndPublicationAsync(Track track)
+    {
+        await _context.SaveChangesAsync();
+        if (track.Visibility == TrackVisibility.Public && track.FirstPublishedAt == null)
+        {
+            await _notifications.AddFirstPublicationAsync(track.Id);
+            await _context.SaveChangesAsync();
+        }
     }
 
     [HttpPost("/studio/delete"), ValidateAntiForgeryToken]
@@ -231,7 +246,6 @@ public class StudioController : Controller
             DurationSeconds = validation.DurationSeconds ?? 180,
             FileFormat = validation.FileFormat!,
             OriginalFileName = Path.GetFileName(model.AudioFile!.FileName)[..Math.Min(Path.GetFileName(model.AudioFile.FileName).Length, 255)],
-            FirstPublishedAt = visibility == TrackVisibility.Public ? now : null,
             UploaderId = ownerId
         };
 
@@ -257,7 +271,7 @@ public class StudioController : Controller
 
             SetRelease(track, model, selectedRelease);
             _context.Tracks.Add(track);
-            await _context.SaveChangesAsync();
+            await SaveTrackAndPublicationAsync(track);
             await transaction.CommitAsync();
         }
         catch (Exception operationException)
@@ -327,7 +341,6 @@ public class StudioController : Controller
             track.IsExplicit = model.IsExplicit;
             track.RightsConfirmed = true;
             track.RightsConfirmedAt ??= now;
-            track.FirstPublishedAt ??= visibility == TrackVisibility.Public ? now : null;
             SetLegacyGenre(track, model);
 
             if (model.AudioFile != null)
@@ -347,7 +360,7 @@ public class StudioController : Controller
             }
 
             SetRelease(track, model, selectedRelease);
-            await _context.SaveChangesAsync();
+            await SaveTrackAndPublicationAsync(track);
             await transaction.CommitAsync();
         }
         catch (Exception operationException)

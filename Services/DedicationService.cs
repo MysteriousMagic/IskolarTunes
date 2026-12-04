@@ -31,7 +31,12 @@ public class DedicationService
 
     private readonly ApplicationDbContext _db;
 
-    public DedicationService(ApplicationDbContext db) => _db = db;
+    private readonly NotificationService _notifications;
+    public DedicationService(ApplicationDbContext db, NotificationService notifications)
+    {
+        _db = db;
+        _notifications = notifications;
+    }
 
     public async Task<IReadOnlyList<DedicationNoteViewModel>> GetWallAsync(int take = 6)
     {
@@ -135,6 +140,9 @@ public class DedicationService
         if (LinkPattern.IsMatch(message) || BlockedWordPattern.IsMatch(message))
             return DedicationOperationResult.Fail("Please rephrase your message.");
 
+        if (!await _notifications.CanReceiveDedicationAsync(toName))
+            return DedicationOperationResult.Fail("This dedication could not be sent.");
+
         var dedication = new Dedication
         {
             FromUserId = posterUserId,
@@ -148,9 +156,9 @@ public class DedicationService
 
         _db.Dedications.Add(dedication);
         await _db.SaveChangesAsync();
+        await _notifications.AddDedicationAsync(dedication);
+        await _db.SaveChangesAsync();
         await transaction.CommitAsync();
-
-        // TODO(notifications): notify a unique matching user when notification support exists.
 
         return DedicationOperationResult.Success(dedication.Id);
     }

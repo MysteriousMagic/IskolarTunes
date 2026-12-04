@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/notifications.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/dedications.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/upload.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/IskolarTunes.styles.css" asp-append-version="true" />
@@ -42,7 +43,7 @@
                 <nav class="it-tabs" aria-label="Main">
                     <a class="it-tab@(Active("home"))" data-nav="true" aria-current="@Current("home")" asp-area="" asp-controller="Home" asp-action="Index">Discover</a>
                     <a class="it-tab@(Active("tracks"))" data-nav="true" aria-current="@Current("tracks")" asp-area="" asp-controller="Tracks" asp-action="Index">Tracks</a>
-                    <a class="it-tab@(Active("library"))" id="itLibraryLink" data-favorite-count-url="@(User.Identity?.IsAuthenticated == true ? Url.Action("FavoriteCount", "Tracks") : "")" data-nav="true" aria-current="@Current("library")" asp-area="" asp-controller="Library" asp-action="Index">Library</a>
+                    @await Component.InvokeAsync("HeaderCounts")
                 </nav>
 
                 <div class="it-search-wrap ms-lg-auto">
@@ -134,12 +135,18 @@
         </aside>
     </div>
 
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <div id="dedicationDialogs" data-compose-url="@Url.Action("Compose", "Dedications")"></div>
+    }
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/session.js" asp-append-version="true"></script>
     <script src="~/js/likes.js" asp-append-version="true"></script>
     <script src="~/js/player.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/dedications.js" asp-append-version="true"></script>
+    <script src="~/js/notifications.js" asp-append-version="true"></script>
     <script src="~/js/search.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

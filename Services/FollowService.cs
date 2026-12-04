@@ -6,7 +6,7 @@ namespace IskolarTunes.Services;
 
 public sealed record FollowResult(bool Ok, bool Following, string? Error = null, bool Missing = false);
 
-public sealed class FollowService(ApplicationDbContext db)
+public sealed class FollowService(ApplicationDbContext db, NotificationService notifications)
 {
     public IQueryable<Follow> Following(string userId) =>
         db.Follows.AsNoTracking().Where(follow => follow.UserId == userId);
@@ -42,7 +42,7 @@ public sealed class FollowService(ApplicationDbContext db)
 
         var follow = new Follow { UserId = userId, ArtistProfileId = artistProfileId };
         db.Follows.Add(follow);
-        // TODO(notifications): add the artist's follow notification in this same save.
+        var notification = await notifications.AddFollowAsync(userId, artistId);
         try
         {
             await db.SaveChangesAsync();
@@ -50,6 +50,7 @@ public sealed class FollowService(ApplicationDbContext db)
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
         {
             db.Entry(follow).State = EntityState.Detached;
+            if (notification != null) db.Entry(notification).State = EntityState.Detached;
         }
         return new(true, true);
     }

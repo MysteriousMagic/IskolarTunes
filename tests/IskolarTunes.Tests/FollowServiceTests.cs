@@ -15,7 +15,7 @@ public sealed class FollowServiceTests
     public async Task FollowingIsIdempotentAndIndependentFromArtistBookmarks()
     {
         await using var db = await OpenAsync();
-        var service = new FollowService(db);
+        var service = new FollowService(db, new NotificationService(db));
         Assert.True((await service.SetAsync("listener", 7, true)).Following);
         Assert.True((await service.SetAsync("listener", 7, true)).Ok);
         Assert.Single(await service.Following("listener").ToListAsync());
@@ -38,7 +38,7 @@ public sealed class FollowServiceTests
     public async Task RejectsSelfFollowAndDisabledArtistRequests()
     {
         await using var db = await OpenAsync();
-        var service = new FollowService(db);
+        var service = new FollowService(db, new NotificationService(db));
         Assert.False((await service.SetAsync("artist", 7, true)).Ok);
         await new UserSettingsService(db).SetAsync("artist", "allowfollows", "0");
         Assert.False(await service.AllowsFollowsAsync("artist"));
@@ -50,7 +50,7 @@ public sealed class FollowServiceTests
     public async Task HiddenUsersAndUnapprovedArtistsAreExcluded()
     {
         await using var db = await OpenAsync();
-        var service = new FollowService(db);
+        var service = new FollowService(db, new NotificationService(db));
         Assert.True((await service.SetAsync("listener", 7, true)).Ok);
         var listener = await db.Users.SingleAsync(user => user.Id == "listener");
         listener.AdminSuspendedAt = DateTime.UtcNow;
@@ -70,7 +70,7 @@ public sealed class FollowServiceTests
         await using var db = await OpenAsync();
         var settings = new UserSettingsService(db);
         var library = new LibraryService(db, settings);
-        Assert.True((await new FollowService(db).SetAsync("listener", 7, true)).Ok);
+        Assert.True((await new FollowService(db, new NotificationService(db)).SetAsync("listener", 7, true)).Ok);
         var artist = await db.Users.SingleAsync(user => user.Id == "artist");
         artist.College = "CCIS";
         await db.SaveChangesAsync();
@@ -94,7 +94,7 @@ public sealed class FollowServiceTests
                 Visibility = id == 62 ? TrackVisibility.Draft : TrackVisibility.Public });
         }
         await db.SaveChangesAsync();
-        var controller = new ArtistsController(db, new FollowService(db), new ProfileService(db, null!), null!, null!, null!)
+        var controller = new ArtistsController(db, new FollowService(db, new NotificationService(db)), new ProfileService(db, null!), null!, null!, null!)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };

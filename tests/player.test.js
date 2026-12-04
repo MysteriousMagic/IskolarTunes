@@ -189,6 +189,7 @@ function createPlayer({ queue = [], pageTracks = [], prefs = {}, saved = null } 
     vm.runInNewContext(playerSource, sandbox, { timeout: 1000 });
 
     return {
+        sandbox,
         player: sandbox.itPlayer,
         playTrack: sandbox.itPlayTrack,
         audio,
@@ -440,4 +441,62 @@ test('automatic Now playing panel works off Discover and does not take keyboard 
     app.key(app.elements.get('itTabQueue'), 'Escape');
     app.audio.dispatch('playing');
     assert.equal(app.elements.get('itPlayerPanel').inert, true);
+});
+
+test('opening a release notification visits its artist and queues the song once without interrupting playback', async () => {
+    const app = createPlayer({ queue: [{ id: 4, title: 'Current song' }] });
+    const { sandbox } = app;
+    const target = { kind: 'track', id: '9', title: 'New release', artist: 'Nova', college: 'CAL',
+        duration: 190, genre: 'OPM', hasCover: true, liked: true, likes: 3, url: '/artists/nova' };
+    const bell = new FakeElement();
+    bell.querySelector = () => new FakeElement();
+    app.elements.set('itNotificationBell', bell);
+    const dialog = new FakeElement();
+    const host = new FakeElement();
+    dialog.querySelector = selector => selector === '[data-notification-host]' ? host : new FakeElement();
+    dialog.close = () => { dialog.open = false; };
+    app.elements.set('itNotificationDialog', dialog);
+    const panel = new FakeElement();
+    panel.dataset = { listUrl: '/notifications' };
+    panel.isConnected = true;
+    panel.closest = () => host;
+    panel.querySelector = () => ({ value: 'test-token' });
+    const button = new FakeElement();
+    button.dataset = { notificationAction: 'open' };
+    button.closest = selector => ({
+        '[data-notification-panel]': panel,
+        '[data-notification-action]': button,
+        '[data-notification-id]': { dataset: { notificationId: '15' } }
+    }[selector] || null);
+    const visited = [];
+    const requests = [];
+    sandbox.location = new URL('https://example.test/');
+    sandbox.itNavigate = url => visited.push(url);
+    sandbox.fetch = async (url, options) => {
+        requests.push([url, options]);
+        return { ok: true, json: async () => ({ ok: true, data: { unreadCount: 0, target } }) };
+    };
+    const source = fs.readFileSync(path.join(__dirname, '..', 'wwwroot', 'js', 'notifications.js'), 'utf8');
+    vm.runInNewContext(source, sandbox);
+    app.playTrack(4, 'Current song');
+    app.audio.currentTime = 73;
+    const playCalls = app.audio.playCalls;
+
+    for (let i = 0; i < 2; i++) {
+        dialog.open = true;
+        app.click(button);
+        await new Promise(resolve => setImmediate(resolve));
+    }
+
+    assert.deepEqual(visited, ['https://example.test/artists/nova', 'https://example.test/artists/nova']);
+    assert.ok(requests.every(([url, request]) => url === '/notifications/read' &&
+        request.body.get('id') === '15' && request.body.get('open') === 'true'));
+    assert.equal(app.audio.playCalls, playCalls);
+    assert.equal(app.audio.currentTime, 73);
+    assert.equal(app.player.getCurrentTrack().id, 4);
+    const queue = app.player.getState().queue;
+    assert.equal(queue.length, 2);
+    assert.equal(queue[1].id, 9);
+    assert.equal(queue[1].liked, true);
+    assert.equal(queue[1].likes, 3);
 });

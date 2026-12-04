@@ -26,7 +26,7 @@ public sealed class FollowingProfileTests
             new Follow { User = roommate, ArtistProfile = second }, new Follow { User = listener, ArtistProfile = hidden });
         await db.SaveChangesAsync();
 
-        var controller = new ProfileController(db, new FollowService(db))
+        var controller = new ProfileController(db, new FollowService(db, new NotificationService(db)))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };

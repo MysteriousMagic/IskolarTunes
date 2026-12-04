@@ -30,6 +30,8 @@
         }
     }
 
+    window.itOpenDedication = function (url) { return loadInto(url, 'dedicationReader'); };
+
     async function loadWall() {
         var host = document.getElementById('dedicationsWall');
         if (!host || host.dataset.loading === 'true') return;
@@ -89,13 +91,9 @@
             return;
         }
 
-        var note = target.closest('[data-dedication]');
+        var note = target.closest('[data-dedication-url]');
         if (note) {
-            var detailsRoot = dialogsRoot();
-            if (detailsRoot) {
-                var url = detailsRoot.getAttribute('data-details-url') + '/' + note.getAttribute('data-dedication');
-                loadInto(url, 'dedicationReader');
-            }
+            window.itOpenDedication(note.getAttribute('data-dedication-url'));
             return;
         }
 

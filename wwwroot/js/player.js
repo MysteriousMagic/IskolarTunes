@@ -1088,6 +1088,7 @@
             if (Array.isArray(contextIds)) playContext(id, contextIds);
             else window.itPlayTrack(id, contextIds, artist);
         },
+        addToQueue: addToQueue,
         updateFromPage: loadQueueFromPage,
         togglePlay: toggle,
         next: function () { goTo(manualNext(), true); },

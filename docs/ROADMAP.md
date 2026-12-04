@@ -171,7 +171,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [x] | `feature/follows` | Should | artist-accounts, artist-settings |
 | [x] | `feature/catalogues` | Should | track-metadata, collections |
 | [x] | `feature/dedications` | Should | track-metadata (allowded enforcement implemented in artist-settings) |
-| [ ] | `feature/notifications` | Should | follows, dedications |
+| [x] | `feature/notifications` | Should | follows, dedications |
 | [ ] | `feature/listener-profile` | Should | follows |
 | [ ] | `feature/explicit-content` | Should | track-metadata, upload-form-v2 |
 | [ ] | `feature/listening-activity` | Could | persistent-player |
@@ -452,6 +452,8 @@ Implemented on the feature branch at `/catalogues`. Genre totals include legacy 
 **Done when** — confirmed: anonymous/named/blank senders correct, empty-field validation correct, rate limit enforced, deleting a track hides its dedications without error.
 
 #### `feature/notifications`
+Implemented on the feature branch. The inbox, preferences and event hooks use the AddNotifications migration after AddFollows. Artist gig reminders can be created when the team adds a gig source.
+
 **Goal:** the bell and the notification panel. **FSD:** FS-GLB-07, FS-GLB-11, FS-GLB-13, US-009 to US-011. **Guide:** sections 4.7 and PG-02.
 - **Data:** `Notification` (Id, UserId, Type Release/Dedication/Follow/Gig/System, ActorName, Text, TargetType Track/Artist/Dedication/None, TargetId, IsRead, IsDeleted, CreatedAt). Index on (UserId, IsRead, CreatedAt desc).
 - **`NotificationService.Create`** respects the user's settings: `nrel` for releases, `nded` for dedications, `ngig` for gigs; follows are always created.
