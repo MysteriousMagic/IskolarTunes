@@ -82,7 +82,7 @@ public class StudioController : Controller
             TrackCount = await tracks.CountAsync(),
             PublicTrackCount = await tracks.CountAsync(track => track.Visibility == TrackVisibility.Public),
             TotalPlays = await tracks.SumAsync(track => (long?)track.PlayCount) ?? 0,
-            FollowerCount = 0,
+            FollowerCount = await _context.Follows.CountAsync(follow => follow.ArtistProfile.UserId == artistId),
             RecentUploads = await tracks.OrderByDescending(track => track.UploadedAt).Take(3).ToListAsync(),
             RecentActivity = await _context.TrackPlays.AsNoTracking()
                 .Where(play => play.Track != null && play.Track.UploaderId == artistId)

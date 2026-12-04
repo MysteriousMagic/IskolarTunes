@@ -183,37 +183,54 @@ public sealed class LibraryService
 
         if (selectedFilter is "all" or "artists")
         {
-            var savedArtists = _db.LibrarySavedArtists.AsNoTracking()
-                .Where(item => item.UserId == userId && item.ArtistProfile != null
-                    && item.ArtistProfile.Status == ArtistStatus.Approved);
+            var bookmarks = _db.LibrarySavedArtists.Where(save => save.UserId == userId);
+            var follows = _db.Follows.Where(follow => follow.UserId == userId);
+            var artists = _db.ArtistProfiles.AsNoTracking().Where(artist => artist.Status == ArtistStatus.Approved
+                && (bookmarks.Any(save => save.ArtistProfileId == artist.Id) || follows.Any(follow => follow.ArtistProfileId == artist.Id)));
+            // Use the same profile and field visibility as the artist page, including in search results.
+            var visibleArtists = artists.Select(artist => new
+            {
+                Artist = artist,
+                College = (artist.User.PublicFields & ProfileField.College) == ProfileField.College
+                    && (artist.UserId == userId || !_db.UserSettings.Any(setting => setting.UserId == artist.UserId
+                        && setting.Key == "vis" && setting.Value == "1"))
+                    ? artist.User.College : null
+            });
             if (pattern is not null)
-                savedArtists = savedArtists.Where(item => EF.Functions.Like(item.ArtistProfile!.StageName, pattern, "\\")
-                    || (item.ArtistProfile!.User.College != null && EF.Functions.Like(item.ArtistProfile.User.College, pattern, "\\")));
-            savedArtists = selectedSort switch
-            {
-                "alphabetical" or "creator" => savedArtists.OrderBy(item => item.ArtistProfile!.StageName),
-                "recents" => savedArtists.OrderByDescending(item => _db.Tracks
-                    .Where(track => track.UploaderId == item.ArtistProfile!.UserId)
-                    .SelectMany(track => track.Plays.Where(play => play.UserId == userId).Select(play => (DateTime?)play.PlayedAt))
-                    .Max() ?? item.SavedAt),
-                _ => savedArtists.OrderByDescending(item => item.SavedAt)
-            };
+                visibleArtists = visibleArtists.Where(item => EF.Functions.Like(item.Artist.StageName, pattern, "\\")
+                    || (item.College != null && EF.Functions.Like(item.College, pattern, "\\")));
 
-            items.AddRange(await savedArtists.Take(MaxItems).Select(item => new LibraryItemViewModel
+            var publicTracks = _db.Tracks.PublicTracks();
+            var artistItems = from item in visibleArtists
+                              let artist = item.Artist
+                              let saved = bookmarks.Where(save => save.ArtistProfileId == artist.Id)
+                                  .Select(save => (DateTime?)save.SavedAt).FirstOrDefault()
+                              let followed = follows.Where(follow => follow.ArtistProfileId == artist.Id)
+                                  .Select(follow => (DateTime?)follow.CreatedAt).FirstOrDefault()
+                              let added = saved ?? followed ?? DateTime.MinValue
+                              select new LibraryItemViewModel
+                              {
+                                  Id = artist.Id,
+                                  Kind = LibraryItemKind.Artist,
+                                  Name = artist.StageName,
+                                  Creator = item.College ?? string.Empty,
+                                  ArtistUserId = artist.UserId,
+                                  IsSavedArtist = saved != null,
+                                  IsFollowedArtist = followed != null,
+                                  Count = publicTracks.Count(track => track.UploaderId == artist.UserId),
+                                  AddedAt = added,
+                                  ActivityAt = publicTracks.Where(track => track.UploaderId == artist.UserId)
+                                      .SelectMany(track => track.Plays.Where(play => play.UserId == userId)
+                                      .Select(play => (DateTime?)play.PlayedAt)).Max() ?? added
+                              };
+            artistItems = selectedSort switch
             {
-                Id = item.ArtistProfileId,
-                Kind = LibraryItemKind.Artist,
-                Name = item.ArtistProfile!.StageName,
-                Creator = item.ArtistProfile.User.College ?? string.Empty,
-                ArtistUserId = item.ArtistProfile.UserId,
-                Count = _db.Tracks.Count(track => track.UploaderId == item.ArtistProfile!.UserId
-                    && track.Visibility == TrackVisibility.Public
-                    && track.Uploader!.ArtistProfile!.Status == ArtistStatus.Approved),
-                AddedAt = item.SavedAt,
-                ActivityAt = _db.Tracks.Where(track => track.UploaderId == item.ArtistProfile!.UserId)
-                    .SelectMany(track => track.Plays.Where(play => play.UserId == userId)
-                        .Select(play => (DateTime?)play.PlayedAt)).Max() ?? item.SavedAt
-            }).ToListAsync());
+                "alphabetical" => artistItems.OrderBy(item => item.Name).ThenBy(item => item.Id),
+                "creator" => artistItems.OrderBy(item => item.Creator).ThenBy(item => item.Name).ThenBy(item => item.Id),
+                "recents" => artistItems.OrderByDescending(item => item.ActivityAt).ThenBy(item => item.Id),
+                _ => artistItems.OrderByDescending(item => item.AddedAt).ThenBy(item => item.Id)
+            };
+            items.AddRange(await artistItems.Take(MaxItems).ToListAsync());
         }
 
         items.Sort((left, right) => CompareItems(left, right, selectedSort));

@@ -197,6 +197,7 @@ builder.Services.AddControllersWithViews(options =>
 
 builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<LibraryService>();
+builder.Services.AddScoped<FollowService>();
 builder.Services.AddScoped<CollectionService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<ArtistSettingsService>();

@@ -162,13 +162,13 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [x] | `feature/external-login` | Should | none |
 | [x] | `feature/artist-studio` | Must | artist-accounts, track-metadata, upload-form-v2 |
 | [x] | `feature/upload-form-v2` | Must | track-metadata, artist-accounts |
-| [~] | `feature/artist-settings` (follow-request enforcement remains) | Should | artist-studio |
+| [x] | `feature/artist-settings` (follow requests enforced by the follows branch) | Should | artist-studio |
 | [x] | `feature/persistent-player` | Must | none |
 | [x] | `feature/library` | Must | none (folders included) |
 | [x] | `feature/search-results` | Must | track-metadata |
 | [x] | `feature/collections` | Must | track-metadata |
 | [x] | `feature/journey-player` | Should | persistent-player |
-| [ ] | `feature/follows` | Should | artist-accounts, artist-settings |
+| [x] | `feature/follows` | Should | artist-accounts, artist-settings |
 | [ ] | `feature/catalogues` | Should | track-metadata, collections |
 | [x] | `feature/dedications` | Should | track-metadata (allowded enforcement implemented in artist-settings) |
 | [ ] | `feature/notifications` | Should | follows, dedications |
@@ -344,7 +344,7 @@ Each spec lists the goal, data changes, routes and code, exact UI text, rules an
 #### `feature/artist-settings`
 **Goal:** the artist settings page. **FSD:** SCR-14 (FS-ASET-01 to FS-ASET-06), Appendix A.2. **Guide:** PG-15.
 
-**Status:** Implemented on `develop`; the artist Settings view resolves its shared Security partial explicitly. Follow-request enforcement remains in `feature/follows`.
+**Status:** Implemented on `develop`; the artist Settings view resolves its shared Security partial explicitly. Follow-request enforcement is implemented on `feature/follows`.
 
 - Same two-pane page as the listener Settings, title "Artist settings", button "Back to studio", sections: Artist profile, Uploads, Audience & privacy, Notifications, Security, Display, Advanced, About. Artist settings live at `/studio/settings`; listener Settings always stays at `/settings`, including for accounts that also have the Artist role. Artist controls use the existing `SettingsCatalog`/`UserSettingsService` with an artist-specific page; listener Settings behavior remains unchanged.
 - Real actions: Bio (max 500), Profile photo (png, jpg, webp; max 2 MB; square; at least 400 px; GUID file name; replace or delete the old file), Social links (http/https only, max 5), College.
@@ -403,6 +403,8 @@ Implemented on the feature branch. Weekly spotlight, persistent queue navigation
 - Must still work after navigating away and back.
 
 #### `feature/follows`
+Implemented on the feature branch. Followed artists appear in the Library and on the signed-in listener’s profile. The AddFollows SQL script is available for owner review.
+
 **Goal:** follow artists. **FSD:** SCR-06 (FS-ART-01 to FS-ART-05), US-045 to US-049. **Guide:** PG-07.
 - **Data:** `Follow` (UserId, ArtistProfileId), composite key, `CreatedAt`.
 - `POST /artists/follow` toggles. An artist cannot follow themself. Button text "Follow" / "Following", `aria-pressed`. Refuse the request when the artist turned off "allow follows".

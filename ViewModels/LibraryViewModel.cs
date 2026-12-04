@@ -33,6 +33,8 @@ public sealed class LibraryItemViewModel
     public DateTime AddedAt { get; init; }
     public DateTime ActivityAt { get; init; }
     public int? ReleaseYear { get; init; }
+    public bool IsSavedArtist { get; init; }
+    public bool IsFollowedArtist { get; init; }
     public string? ArtistUserId { get; init; }
 
     public string KindLabel => Kind switch

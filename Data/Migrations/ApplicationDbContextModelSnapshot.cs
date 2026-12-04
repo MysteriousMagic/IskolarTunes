@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201183208_AddAdminPageManagement";
+    public override string LastMigrationId => "20261204120011_AddFollows";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -40,6 +40,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("DestinationUserId")
                     .IsRequired()
+                    .HasMaxLength(450)
                     .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("DetailsJson")
@@ -53,6 +54,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("SourceUserId")
                     .IsRequired()
+                    .HasMaxLength(450)
                     .HasColumnType("nvarchar(450)");
 
                 b.HasKey("Id");
@@ -383,6 +385,24 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_FolderItems_OneTarget", "([TrackId] IS NOT NULL AND [PlaylistId] IS NULL AND [ReleaseId] IS NULL) OR ([TrackId] IS NULL AND [PlaylistId] IS NOT NULL AND [ReleaseId] IS NULL) OR ([TrackId] IS NULL AND [PlaylistId] IS NULL AND [ReleaseId] IS NOT NULL)");
                     });
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.Follow", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<int>("ArtistProfileId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("UserId", "ArtistProfileId");
+
+                b.HasIndex("ArtistProfileId");
+
+                b.ToTable("Follows");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.Genre", b =>
@@ -1060,6 +1080,25 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Release");
 
                 b.Navigation("Track");
+            });
+
+        modelBuilder.Entity("IskolarTunes.Models.Follow", b =>
+            {
+                b.HasOne("IskolarTunes.Models.ArtistProfile", "ArtistProfile")
+                    .WithMany()
+                    .HasForeignKey("ArtistProfileId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("IskolarTunes.Models.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("ArtistProfile");
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("IskolarTunes.Models.LibrarySavedArtist", b =>
