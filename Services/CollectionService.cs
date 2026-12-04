@@ -255,10 +255,10 @@ public sealed class CollectionService
     {
         ReleaseType.EP => "EP releases",
         ReleaseType.Others => "Other releases",
-        _ => $"{EnumLabel(releaseType)} releases"
+        _ => $"{ReleaseTypeLabel(releaseType)} releases"
     };
 
-    private static string EnumLabel(ReleaseType releaseType) => releaseType switch
+    internal static string ReleaseTypeLabel(ReleaseType releaseType) => releaseType switch
     {
         ReleaseType.LiveAlbum => "Live album",
         ReleaseType.SoundtrackScore => "Soundtrack / score",

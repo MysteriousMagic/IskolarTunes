@@ -199,6 +199,7 @@ builder.Services.AddScoped<UserSettingsService>();
 builder.Services.AddScoped<LibraryService>();
 builder.Services.AddScoped<FollowService>();
 builder.Services.AddScoped<CollectionService>();
+builder.Services.AddScoped<CatalogueService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<ArtistSettingsService>();
 builder.Services.AddScoped<DedicationService>();

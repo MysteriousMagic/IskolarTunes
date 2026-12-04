@@ -169,7 +169,7 @@ Priority comes from the FSD (Must, Should, Could). Cut Should and Could first if
 | [x] | `feature/collections` | Must | track-metadata |
 | [x] | `feature/journey-player` | Should | persistent-player |
 | [x] | `feature/follows` | Should | artist-accounts, artist-settings |
-| [ ] | `feature/catalogues` | Should | track-metadata, collections |
+| [x] | `feature/catalogues` | Should | track-metadata, collections |
 | [x] | `feature/dedications` | Should | track-metadata (allowded enforcement implemented in artist-settings) |
 | [ ] | `feature/notifications` | Should | follows, dedications |
 | [ ] | `feature/listener-profile` | Should | follows |
@@ -413,6 +413,8 @@ Implemented on the feature branch. Followed artists appear in the Library and on
 - Notify the artist "started following you." once notifications exist.
 
 #### `feature/catalogues`
+Implemented on the feature branch at `/catalogues`. Genre totals include legacy and multi-genre tracks, counting each eligible song once per tile.
+
 **Goal:** "Browse catalogues". **FSD:** SCR-07, US-050 and US-051. **Guide:** PG-08.
 - Header "Browse catalogues" with the line "Every way to explore IskolarTunes, in one place."
 - Five cards of tiles (4-column grid, 6 px coloured left bar, bold name, secondary count): **Highlights** (New releases, Charts, Dedications, Your library), **Genres** (all 44 with counts, zero allowed), **Release types** (all 14), **Colleges** (CCIS, CAL, CE, COC), **Artists** (name and college).
